@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS AI Studio Bridge & Remote Control",
+  "version": "1.0.0",
+  "description": "Connects Google AI Studio with JARVIS & Telegram Bot for automated response analysis, task auto-submission, and remote control.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://aistudio.google.com/*",
+    "http://localhost:5050/*",
+    "http://127.0.0.1:5050/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JARVIS AI Studio Bridge"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://aistudio.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

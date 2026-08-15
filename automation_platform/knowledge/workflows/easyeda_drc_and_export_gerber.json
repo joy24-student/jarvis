@@ -1,0 +1,16 @@
+{
+  "name": "easyeda_drc_and_export_gerber",
+  "app": "easyeda",
+  "description": "Run DRC check and export Gerber files",
+  "steps": [
+    {
+      "name": "Run DRC Check",
+      "action": "run_drc",
+      "delay_after": 2.0
+    },
+    {
+      "name": "Export Gerber",
+      "action": "export_gerber"
+    }
+  ]
+}

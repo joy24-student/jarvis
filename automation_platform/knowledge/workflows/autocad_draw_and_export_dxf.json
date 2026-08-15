@@ -1,0 +1,25 @@
+{
+  "name": "autocad_draw_and_export_dxf",
+  "app": "autocad",
+  "description": "Draw a sample line and export DXF",
+  "steps": [
+    {
+      "name": "Draw Boundary Line",
+      "action": "draw_line",
+      "params": {
+        "start": [
+          0,
+          0
+        ],
+        "end": [
+          500,
+          500
+        ]
+      }
+    },
+    {
+      "name": "Export DXF",
+      "action": "export_dxf"
+    }
+  ]
+}

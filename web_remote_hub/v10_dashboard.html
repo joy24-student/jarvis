@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS v10 — Universal Desktop AI Automation Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0b0f19;
+            --panel: #131b2e;
+            --panel-border: #1e293b;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.15);
+            --success: #34d399;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .logo-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-badge {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #000;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        h1 { font-size: 20px; font-weight: 600; }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+        }
+
+        .indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .plugin-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .plugin-tag {
+            background: var(--accent-glow);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+
+        input, select {
+            background: #0f172a;
+            border: 1px solid var(--panel-border);
+            color: var(--text-main);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-family: inherit;
+            width: 100%;
+        }
+
+        pre {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: #070a12;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            color: var(--text-muted);
+            max-height: 200px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-title">
+            <span class="logo-badge">v10 ENTERPRISE</span>
+            <h1>JARVIS Universal Desktop AI Automation Platform</h1>
+        </div>
+        <div class="status-pill">
+            <span class="indicator"></span>
+            <span id="systemState">Online (v6.0.0)</span>
+        </div>
+    </header>
+
+    <div class="grid">
+        <!-- Platform Summary Card -->
+        <div class="card">
+            <div class="card-header">
+                <span>Platform State</span>
+                <span id="activeAppTag">Active: System</span>
+            </div>
+            <div class="stat-value" id="taskSuccessRate">100% Success</div>
+            <div style="font-size: 13px; color: var(--text-muted);" id="tasksCountInfo">Tasks: 0 Completed | 0 Errors</div>
+            <button class="btn" onclick="fetchSummary()">Refresh State</button>
+        </div>
+
+        <!-- Plugins Card -->
+        <div class="card">
+            <div class="card-header">
+                <span>Loaded App Plugins</span>
+            </div>
+            <div class="plugin-list" id="pluginTags">
+                <span class="plugin-tag">SolidWorks</span>
+                <span class="plugin-tag">AutoCAD</span>
+                <span class="plugin-tag">DaVinci</span>
+                <span class="plugin-tag">CapCut</span>
+                <span class="plugin-tag">EasyEDA</span>
+            </div>
+            <button class="btn" style="background: transparent; border: 1px solid var(--panel-border); color: var(--text-main);" onclick="fetchPlugins()">Reload Plugins</button>
+        </div>
+
+        <!-- Interactive Action Execution Card -->
+        <div class="card">
+            <div class="card-header">
+                <span>Quick Automation Dispatcher</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="text" id="actionInput" placeholder="Action (e.g. extrude, export, cut)">
+                <select id="appSelect">
+                    <option value="">Auto-Detect Focused App</option>
+                    <option value="solidworks">SolidWorks</option>
+                    <option value="autocad">AutoCAD</option>
+                    <option value="davinci">DaVinci Resolve</option>
+                    <option value="capcut">CapCut Desktop</option>
+                    <option value="easyeda">EasyEDA</option>
+                </select>
+                <button class="btn" onclick="dispatchAction()">Run Action</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Execution Output Log Card -->
+    <div class="card">
+        <div class="card-header">
+            <span>Execution & Event Output</span>
+        </div>
+        <pre id="outputLog">System dashboard initialized. Click "Refresh State" or dispatch an action above...</pre>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:5050";
+
+        async function fetchSummary() {
+            try {
+                const res = await fetch(`${API_BASE}/api/v10/summary`);
+                const data = await res.json();
+                if (data.status === "ok") {
+                    const s = data.summary;
+                    document.getElementById("systemState").innerText = `State: ${s.state.toUpperCase()} (Uptime: ${s.uptime_s}s)`;
+                    document.getElementById("activeAppTag").innerText = `Active: ${s.current_app || 'Desktop'}`;
+                    document.getElementById("tasksCountInfo").innerText = `Tasks: ${s.tasks_success} Success | ${s.errors} Errors | ${s.tasks_run} Total`;
+                    document.getElementById("outputLog").innerText = JSON.stringify(s, null, 2);
+                }
+            } catch (e) {
+                document.getElementById("outputLog").innerText = `Error connecting to JARVIS Bridge: ${e}`;
+            }
+        }
+
+        async function fetchPlugins() {
+            try {
+                const res = await fetch(`${API_BASE}/api/v10/plugins`);
+                const data = await res.json();
+                if (data.status === "ok") {
+                    const tagsContainer = document.getElementById("pluginTags");
+                    tagsContainer.innerHTML = data.plugins.map(p => `<span class="plugin-tag">${p.toUpperCase()}</span>`).join('');
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function dispatchAction() {
+            const action = document.getElementById("actionInput").value.trim();
+            const app = document.getElementById("appSelect").value;
+            if (!action) return alert("Please enter an action name.");
+
+            document.getElementById("outputLog").innerText = `Dispatching '${action}' to app '${app || 'auto'}'...`;
+            try {
+                const res = await fetch(`${API_BASE}/api/v10/action`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action, app })
+                });
+                const data = await res.json();
+                document.getElementById("outputLog").innerText = JSON.stringify(data, null, 2);
+                fetchSummary();
+            } catch (e) {
+                document.getElementById("outputLog").innerText = `Action Dispatch Error: ${e}`;
+            }
+        }
+
+        // Auto refresh on load
+        fetchSummary();
+        fetchPlugins();
+    </script>
+</body>
+</html>

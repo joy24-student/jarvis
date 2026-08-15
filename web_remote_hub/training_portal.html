@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS v11 — Web AI Training & Guidance Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #090d16;
+            --panel: #111827;
+            --panel-border: #1f293d;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.15);
+            --success: #34d399;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .logo-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-badge {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #000;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        h1 { font-size: 20px; font-weight: 600; }
+
+        .nav-tabs {
+            display: flex;
+            gap: 12px;
+        }
+
+        .tab-btn {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .tab-btn.active {
+            color: var(--accent);
+            border-color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--accent);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .screen-canvas-container {
+            position: relative;
+            background: #030712;
+            border: 1px dashed var(--panel-border);
+            border-radius: 8px;
+            min-height: 350px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        canvas {
+            max-width: 100%;
+            border-radius: 4px;
+            cursor: crosshair;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover { opacity: 0.9; }
+
+        input, select, textarea {
+            background: #0b1120;
+            border: 1px solid var(--panel-border);
+            color: var(--text-main);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-family: inherit;
+            width: 100%;
+        }
+
+        .app-guide-box {
+            background: #070c18;
+            border: 1px solid var(--panel-border);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        pre {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            background: #050811;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            color: var(--text-muted);
+            max-height: 250px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-title">
+            <span class="logo-badge">v11 VISION + TRAINING</span>
+            <h1>JARVIS Web AI Training & Guidance Portal</h1>
+        </div>
+        <div class="nav-tabs">
+            <button class="tab-btn active" onclick="switchTab('trainer')">AI Screen Trainer</button>
+            <button class="tab-btn" onclick="switchTab('guidance')">Platform Guidance KB</button>
+            <button class="tab-btn" onclick="switchTab('background')">Background Tasks</button>
+        </div>
+    </header>
+
+    <div class="grid">
+        <!-- Interactive Screen Annotator -->
+        <div class="card">
+            <div class="card-title">
+                <span>Interactive UI Annotator & Template Capture</span>
+                <button class="btn" style="padding: 6px 12px; font-size: 12px;" onclick="captureScreen()">Capture Active Desktop</button>
+            </div>
+
+            <div class="screen-canvas-container">
+                <canvas id="screenCanvas" width="800" height="450"></canvas>
+            </div>
+
+            <div style="display: flex; gap: 12px;">
+                <input type="text" id="templateName" placeholder="Template / Element Name (e.g. solidworks_extrude_button)">
+                <button class="btn" style="width: 200px;" onclick="saveTemplate()">Save Template</button>
+            </div>
+        </div>
+
+        <!-- Guidance & App Selector -->
+        <div class="card">
+            <div class="card-title">
+                <span>Platform Training Guidance</span>
+            </div>
+
+            <select id="appSelect" onchange="loadAppGuidance()">
+                <option value="solidworks">SolidWorks (3D CAD)</option>
+                <option value="autocad">AutoCAD (2D/3D CAD)</option>
+                <option value="davinci">DaVinci Resolve (Video Editing)</option>
+                <option value="capcut">CapCut Desktop (Video Editing)</option>
+                <option value="easyeda">EasyEDA (PCB & Schematic)</option>
+            </select>
+
+            <div class="app-guide-box" id="guideContent">
+                <strong>SolidWorks Training Methodology:</strong><br>
+                1. <em>Method Priority:</em> COM API (SldWorks.Application) → UIA → Keyboard (^n, ^b, ^s)<br>
+                2. <em>UI Layout:</em> FeatureManager on Left, CommandManager Ribbon at Top.<br>
+                3. <em>Key Actions:</em> <code>create_part</code>, <code>extrude</code>, <code>rebuild</code>, <code>export</code> (STL/STEP).
+            </div>
+
+            <button class="btn" style="background: transparent; border: 1px solid var(--panel-border); color: var(--text-main);" onclick="profileApp()">Profile App UI Layout</button>
+        </div>
+    </div>
+
+    <!-- Output & Logs -->
+    <div class="card">
+        <div class="card-title">
+            <span>Training & Vision Console Log</span>
+        </div>
+        <pre id="portalConsole">AI Training Portal ready. Click "Capture Active Desktop" to begin annotating screen elements...</pre>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:5050";
+        const canvas = document.getElementById("screenCanvas");
+        const ctx = canvas.getContext("2d");
+
+        const GUIDES = {
+            solidworks: "<strong>SolidWorks Methodology:</strong><br>1. API: SldWorks.Application COM.<br>2. Shortcuts: Ctrl+N (New), Ctrl+B (Rebuild), Ctrl+S (Save/Export).<br>3. OpenCV templates stored in config/vision_templates/",
+            autocad: "<strong>AutoCAD Methodology:</strong><br>1. API: AutoCAD.Application ActiveX + Command Line (SendCommand).<br>2. CLI Commands: LINE, CIRCLE, DXFOUT.<br>3. Precision snapping via coordinates.",
+            davinci: "<strong>DaVinci Resolve Methodology:</strong><br>1. Python Scripting API (DaVinciResolveScript).<br>2. Shortcuts: Ctrl+\\ (Split Clip), Backspace (Delete), Ctrl+M (Render).",
+            capcut: "<strong>CapCut Desktop Methodology:</strong><br>1. UI Automation + Shortcuts (Ctrl+B Split, Ctrl+E Export).<br>2. OpenCV Template matching for Auto Captions button.",
+            easyeda: "<strong>EasyEDA Methodology:</strong><br>1. UIA Menu Invocation: Fabrication -> Gerber, Design -> DRC Check.<br>2. Shortcuts: Ctrl+Shift+G (Gerber Export)."
+        };
+
+        function loadAppGuidance() {
+            const app = document.getElementById("appSelect").value;
+            document.getElementById("guideContent").innerHTML = GUIDES[app] || "Select an app above.";
+        }
+
+        async function captureScreen() {
+            document.getElementById("portalConsole").innerText = "Capturing active desktop screenshot...";
+            try {
+                const res = await fetch(`${API_BASE}/api/v11/vision/capture`, { method: "POST" });
+                const data = await res.json();
+                document.getElementById("portalConsole").innerText = JSON.stringify(data, null, 2);
+            } catch (e) {
+                document.getElementById("portalConsole").innerText = `Capture Error: ${e}`;
+            }
+        }
+
+        async function profileApp() {
+            const app = document.getElementById("appSelect").value;
+            document.getElementById("portalConsole").innerText = `Profiling ${app} UI layout...`;
+            try {
+                const res = await fetch(`${API_BASE}/api/v10/action`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "profile", app })
+                });
+                const data = await res.json();
+                document.getElementById("portalConsole").innerText = JSON.stringify(data, null, 2);
+            } catch (e) {
+                document.getElementById("portalConsole").innerText = `Profile Error: ${e}`;
+            }
+        }
+
+        async function saveTemplate() {
+            const name = document.getElementById("templateName").value.trim();
+            if (!name) return alert("Enter a template name.");
+            document.getElementById("portalConsole").innerText = `Saving template '${name}'...`;
+        }
+    </script>
+</body>
+</html>

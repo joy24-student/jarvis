@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 import random
+import threading
 from pathlib import Path
 
 try:
@@ -183,12 +184,48 @@ def _press(key: str) -> str:
     return f"Pressed: {key}"
 
 
-def _scroll(direction: str = "down", amount: int = 3) -> str:
+_scroll_cancel_event = threading.Event()
+
+def stop_scrolling() -> str:
+    global _scroll_cancel_event
+    _scroll_cancel_event.set()
+    return "Stopped scrolling immediately."
+
+def _scroll(direction: str = "down", amount: int = 15, duration: float = 0.0, seconds: float = 0.0) -> str:
     _require_pyautogui()
-    vertical   = direction in ("up", "down")
-    clicks     = amount if direction in ("up", "right") else -amount
-    pyautogui.scroll(clicks) if vertical else pyautogui.hscroll(clicks)
-    return f"Scrolled {direction} ×{amount}"
+    global _scroll_cancel_event
+    _scroll_cancel_event.clear()
+    dur = float(duration or seconds or 0.0)
+    vertical = direction in ("up", "down")
+    base_amount = amount if amount > 3 else 15
+    clicks = base_amount if direction in ("up", "right") else -base_amount
+    if dur > 0:
+        start = time.time()
+        count = 0
+        while time.time() - start < dur:
+            if _scroll_cancel_event.is_set():
+                elapsed = round(time.time() - start, 1)
+                print(f"[Computer Control] Scroll stopped immediately at {elapsed}s.")
+                return f"Stopped scrolling immediately at {elapsed}s."
+            try:
+                if vertical:
+                    pyautogui.scroll(clicks)
+                else:
+                    pyautogui.hscroll(clicks)
+            except Exception:
+                pass
+            count += 1
+            time.sleep(0.02)
+        return f"Scrolled {direction} fast for {dur}s ({count} ticks)"
+    else:
+        try:
+            if vertical:
+                pyautogui.scroll(clicks)
+            else:
+                pyautogui.hscroll(clicks)
+        except Exception:
+            pass
+        return f"Scrolled {direction} ×{base_amount}"
 
 
 def _move(x: int, y: int, duration: float = 0.3) -> str:
@@ -293,31 +330,47 @@ def _focus_window(title: str) -> str:
     return f"focus_window: unknown OS '{os_name}'"
 def _screen_find(description: str) -> tuple[int, int] | None:
     try:
-        import base64
-        from or_client import client
-
-        _require_pyautogui()
-        w, h  = pyautogui.size()
-        img   = pyautogui.screenshot()
-        buf   = io.BytesIO()
-        img.save(buf, format="PNG")
-        b64 = base64.b64encode(buf.getvalue()).decode()
-
-        text = client.vision(
-            f"This is a screenshot of a {w}×{h} pixel screen. "
-            f"Locate the UI element: '{description}'. "
-            f"Reply ONLY with center coordinates as: x,y — or NOT_FOUND",
-            image_b64=b64,
-            mime="image/png",
-        )
-
-        if "NOT_FOUND" in text.upper():
+        from actions.supreme.screen_vision_ocr import ScreenVisionOCR
+        ocr = ScreenVisionOCR()
+        img = ocr.capture_full_screen()
+        if img is None:
             return None
-        match = re.search(r"(\d+)\s*,\s*(\d+)", text)
-        if match:
-            return int(match.group(1)), int(match.group(2))
+        w, h = img.size
+
+        # Method 1: Tesseract OCR image_to_data
+        try:
+            import pytesseract
+            from actions.supreme.screen_vision_ocr import _configure_pytesseract
+            _configure_pytesseract(pytesseract)
+            data = pytesseract.image_to_data(img, output_type=pytesseract.Output.DICT)
+            n_boxes = len(data["text"])
+            for i in range(n_boxes):
+                txt = data["text"][i].strip()
+                if txt and description.lower() in txt.lower():
+                    x, y, bw, bh = data["left"][i], data["top"][i], data["width"][i], data["height"][i]
+                    cx, cy = x + bw // 2, y + bh // 2
+                    print(f"[ComputerControl] 🔍 Tesseract found '{txt}' at ({cx}, {cy})")
+                    return cx, cy
+        except Exception as e:
+            print(f"[ComputerControl] Tesseract find skipped: {e}")
+
+        # Method 2: Multi-Model & OpenRouter Vision via ScreenVisionOCR
+        prompt = (
+            f"Screen dimensions are {w}x{h} pixels. "
+            f"Locate the UI element or text matching: '{description}'. "
+            f"Return ONLY center pixel coordinates as: x,y or NOT_FOUND"
+        )
+        ok, text = ocr.analyze_screen(prompt, img=img)
+        if ok and text:
+            match = re.search(r"(\d+)\s*,\s*(\d+)", text)
+            if match:
+                cx, cy = int(match.group(1)), int(match.group(2))
+                print(f"[ComputerControl] 🔍 Vision found '{description}' at ({cx}, {cy})")
+                return cx, cy
+
     except Exception as e:
-        print(f"[ComputerControl] ⚠️ screen_find failed: {e}")
+        print(f"[ComputerControl] ⚠️ screen_find error: {e}")
+
     return None
 
 def computer_control(
@@ -377,7 +430,7 @@ def computer_control(
     if player:
         player.write_log(f"[Computer] {action}")
 
-    print(f"[ComputerControl] ▶ {action}  {params}")
+    print(f"[ComputerControl] Action: {action} {params}")
 
     try:
 
@@ -416,10 +469,18 @@ def computer_control(
         if action == "press":
             return _press(params.get("key", "enter"))
 
-        if action == "scroll":
+        if action in ("stop_scroll", "stop_scrolling", "cancel_scroll", "stop"):
+            return stop_scrolling()
+
+        if action in ("scroll", "scroll_down", "scroll_up"):
+            direction = params.get("direction")
+            if not direction:
+                direction = "up" if action == "scroll_up" else "down"
             return _scroll(
-                direction=params.get("direction", "down"),
+                direction=direction,
                 amount=int(params.get("amount", 3)),
+                duration=float(params.get("duration", 0.0)),
+                seconds=float(params.get("seconds", 0.0))
             )
 
         if action == "copy":
@@ -474,5 +535,5 @@ def computer_control(
         return f"Unknown action: '{action}'"
 
     except Exception as e:
-        print(f"[ComputerControl] ❌ {action}: {e}")
+        print(f"[ComputerControl] Error in {action}: {e}")
         return f"computer_control '{action}' failed: {e}"

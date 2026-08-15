@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JARVIS AI Studio Bridge</title>
+  <style>
+    body {
+      width: 320px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #000d14;
+      color: #8ffcff;
+      margin: 0;
+      padding: 14px;
+      box-sizing: border-box;
+    }
+    h2 {
+      font-size: 14px;
+      margin: 0 0 10px 0;
+      color: #00d4ff;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .card {
+      background: #010f18;
+      border: 1px solid #0d3347;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .status-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+    .badge-online { background: #002e1a; color: #00ff88; border: 1px solid #00ff88; }
+    .badge-offline { background: #2e000d; color: #ff3355; border: 1px solid #ff3355; }
+    label {
+      font-size: 11px;
+      color: #5ab8cc;
+      display: block;
+      margin-top: 8px;
+      margin-bottom: 3px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      background: #00060a;
+      border: 1px solid #0d3347;
+      color: #d8f8ff;
+      padding: 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11px;
+      box-sizing: border-box;
+    }
+    input:focus {
+      border-color: #00d4ff;
+      outline: none;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    button {
+      width: 100%;
+      background: #00d4ff;
+      color: #00060a;
+      border: none;
+      font-weight: bold;
+      padding: 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    button:hover {
+      background: #8ffcff;
+    }
+    .footer {
+      font-size: 9px;
+      color: #3a8a9a;
+      text-align: center;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h2>🤖 JARVIS Bridge</h2>
+  
+  <div class="card">
+    <div class="status-row">
+      <span>JARVIS Server (:5050)</span>
+      <span id="server-status" class="badge badge-offline">CONNECTING...</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toggle-row">
+      <span>Auto-Submit Prompts</span>
+      <input type="checkbox" id="auto-submit" checked>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="tg-token">Telegram Bot Token</label>
+    <input type="password" id="tg-token" placeholder="123456789:ABCdefGHI...">
+    
+    <label for="tg-chat-id">Telegram Chat ID</label>
+    <input type="text" id="tg-chat-id" placeholder="Your Telegram Chat ID">
+    
+    <button id="save-btn">SAVE SETTINGS</button>
+  </div>
+
+  <div class="footer">STARK INDUSTRIES · MARK XXXIX-OR BRIDGE</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

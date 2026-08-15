@@ -31,7 +31,7 @@ It's not just an assistant — it's an extension of your digital life.
 
 ## 🆕 What's New in XXXIX-OR
 
-- 📂 **Advanced File Handling** — New support for direct file uploads. Drop PDFs, source code, or images into the assistant to have them analyzed, summarized, or edited instantly.
+- 📂 **Advanced File Handling** — Analyze, OCR, compare, transform, visualize, and convert PDF, Word, PowerPoint, text, spreadsheet, JSON, XML, and YAML files. Includes PDF merging, image-to-PDF, and configurable passport photos. See [the file processor guide](docs/FILE_PROCESSOR.md).
 - 🎨 **Adaptive & Flexible UI** — A complete overhaul of the interface. The new UI is fully resizable and responsive, featuring transparency controls and customizable layouts to fit your workspace perfectly.
 - 🐧🍎 **Refined Cross-Platform Stability** — Major fixes for macOS and Linux compatibility. Core system actions are now more consistent across all three major operating systems.
 - ⚡ **Optimized Core Engine** — Significant performance boost in tool-calling logic and response generation, resulting in a 40% faster interaction speed.
@@ -48,6 +48,8 @@ pip install -r requirements.txt
 playwright install
 python main.py
 ```
+
+Vision automation, advanced-model setup, and the Chrome/Edge extension are documented in [docs/VISION_AND_BROWSER_EXTENSION.md](docs/VISION_AND_BROWSER_EXTENSION.md).
 
 > ⚠️ **Installation Note:** To keep the repository lightweight, some OS-specific dependencies are not bundled in `requirements.txt`. If you run into a `ModuleNotFoundError`, simply install the missing package via `pip install <module_name>` for your specific system.
 
@@ -80,3 +82,5 @@ Engineered by a developer building a real-world JARVIS-style assistant.
 |---|---|
 | YouTube | [@FatihMakes](https://www.youtube.com/@FatihMakes) |
 | Instagram | [@fatihmakes](https://www.instagram.com/fatihmakes) |
+
+# jarvis

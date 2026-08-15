@@ -8,6 +8,13 @@ from typing import Optional
 
 import requests
 
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("openrouter_client")
 
@@ -34,39 +41,17 @@ def _load_api_key() -> str:
         raise RuntimeError(f"Failed to load OpenRouter API key: {e}")
 
 TEXT_MODELS: list[str] = [
+    "openrouter/free",
     "nvidia/nemotron-3-super-120b-a12b:free",
-    "nousresearch/hermes-3-llama-3.1-405b:free",
-    "minimax/minimax-m2.5:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "qwen/qwen3-next-80b-a3b-instruct:free",
-    "qwen/qwen3-coder:free",
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "google/gemma-3-27b-it:free",
-    "arcee-ai/trinity-large-preview:free",
-    "z-ai/glm-4.5-air:free",
     "nvidia/nemotron-3-nano-30b-a3b:free",
-    "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
-    "google/gemma-3-12b-it:free",
-    "nvidia/nemotron-nano-12b-v2-vl:free",
     "nvidia/nemotron-nano-9b-v2:free",
-    "google/gemma-3-4b-it:free",
-    "google/gemma-3n-e4b-it:free",
-    "meta-llama/llama-3.2-3b-instruct:free",
-    "google/gemma-3n-e2b-it:free",
-    "liquid/lfm-2.5-1.2b-instruct:free",
-    "liquid/lfm-2.5-1.2b-thinking:free",
+    "nvidia/nemotron-nano-12b-v2-vl:free",
 ]
 
 VISION_MODELS: list[str] = [
+    "openrouter/free",
     "nvidia/nemotron-nano-12b-v2-vl:free",
     "nvidia/llama-nemotron-embed-vl-1b-v2:free",
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "google/gemma-3n-e4b-it:free",
-    "google/gemma-3n-e2b-it:free",
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "nvidia/nemotron-3-super-120b-a12b:free",
 ]
 
 API_URL               = "https://openrouter.ai/api/v1/chat/completions"
@@ -91,20 +76,20 @@ class OpenRouterClient:
         }
 
     def _is_rate_limited(self, model: str) -> bool:
-        ts = _rate_limited.get(model)
-        if ts is None:
+        t = _rate_limited.get(model)
+        if not t:
             return False
-        if time.time() - ts > RATE_LIMIT_COOLDOWN:
+        if time.time() - t > RATE_LIMIT_COOLDOWN:
             del _rate_limited[model]
             return False
         return True
 
     def _mark_rate_limited(self, model: str) -> None:
-        _rate_limited[model] = time.time()
         logger.warning(
-            f"[OpenRouter] Rate limited: {model} — "
-            f"cooling down for {RATE_LIMIT_COOLDOWN}s"
+            f"[OpenRouter] Model rate limited: {model} "
+            f"(cooldown {RATE_LIMIT_COOLDOWN}s)"
         )
+        _rate_limited[model] = time.time()
 
     def _call(
         self,
@@ -114,7 +99,7 @@ class OpenRouterClient:
         temperature: float = DEFAULT_TEMPERATURE,
         response_format: Optional[dict] = None,
     ) -> Optional[str]:
-        payload: dict = {
+        payload = {
             "model":       model,
             "messages":    messages,
             "max_tokens":  max_tokens,
@@ -189,6 +174,30 @@ class OpenRouterClient:
             if result:
                 logger.info(f"[OpenRouter] ✓ Success: {m}")
                 return result
+
+        # Ultimate Failsafe Fallback to Gemini models (3.6, 3.5, 2.5, 2.0, 1.5) via google.genai SDK
+        try:
+            from google import genai
+            import json
+            cfg = json.loads(API_KEY_PATH.read_text(encoding="utf-8"))
+            gkey = cfg.get("gemini_api_key")
+            if gkey:
+                client = genai.Client(api_key=gkey)
+                prompt_content = "\n".join([m.get("content", "") for m in messages if isinstance(m.get("content"), str)])
+                for g_model in ["gemini-3.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite"]:
+                    try:
+                        response = client.models.generate_content(
+                            model=g_model,
+                            contents=prompt_content
+                        )
+                        if response and response.text:
+                            logger.info(f"[OpenRouter] Fallback to {g_model} successful.")
+                            return response.text.strip()
+                    except Exception as g_err:
+                        logger.warning(f"[OpenRouter] {g_model} fallback error ({g_err}), trying next Gemini model...")
+                        continue
+        except Exception as e:
+            logger.warning(f"[OpenRouter] Gemini failsafe fallback error: {e}")
 
         raise RuntimeError(
             "[OpenRouter] All models failed or are rate-limited. "

@@ -5,6 +5,7 @@ import sys
 import time
 import subprocess
 import platform
+import threading
 from pathlib import Path
 
 try:
@@ -45,9 +46,44 @@ def _get_macos_wifi_interface() -> str:
         pass
     return "en0" 
 
+def _get_win_volume_endpoint():
+    from comtypes import CLSCTX_ALL
+    from ctypes import cast, POINTER
+    from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+    devices = AudioUtilities.GetSpeakers()
+    if hasattr(devices, "EndpointVolume"):
+        return devices.EndpointVolume
+    elif hasattr(devices, "Activate"):
+        interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+        return cast(interface, POINTER(IAudioEndpointVolume))
+    elif hasattr(devices, "Endpoint"):
+        interface = devices.Endpoint.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+        return cast(interface, POINTER(IAudioEndpointVolume))
+    raise RuntimeError("Unsupported pycaw structure")
+
 def volume_up():
     if _OS == "Windows":
-        for _ in range(5): pyautogui.press("volumeup")
+        try:
+            vol = _get_win_volume_endpoint()
+            current = vol.GetMasterVolumeLevelScalar()
+            vol.SetMasterVolumeLevelScalar(min(1.0, current + 0.1), None)
+            return
+        except Exception:
+            pass
+        try:
+            import ctypes
+            VK_VOLUME_UP = 0xAF
+            for _ in range(5):
+                ctypes.windll.user32.keybd_event(VK_VOLUME_UP, 0, 0, 0)
+                ctypes.windll.user32.keybd_event(VK_VOLUME_UP, 0, 2, 0)
+            return
+        except Exception:
+            pass
+        if _PYAUTOGUI:
+            try:
+                for _ in range(5): pyautogui.press("volumeup")
+            except Exception:
+                pass
     elif _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             "set volume output volume (output volume of (get volume settings) + 10)"],
@@ -58,7 +94,27 @@ def volume_up():
 
 def volume_down():
     if _OS == "Windows":
-        for _ in range(5): pyautogui.press("volumedown")
+        try:
+            vol = _get_win_volume_endpoint()
+            current = vol.GetMasterVolumeLevelScalar()
+            vol.SetMasterVolumeLevelScalar(max(0.0, current - 0.1), None)
+            return
+        except Exception:
+            pass
+        try:
+            import ctypes
+            VK_VOLUME_DOWN = 0xAE
+            for _ in range(5):
+                ctypes.windll.user32.keybd_event(VK_VOLUME_DOWN, 0, 0, 0)
+                ctypes.windll.user32.keybd_event(VK_VOLUME_DOWN, 0, 2, 0)
+            return
+        except Exception:
+            pass
+        if _PYAUTOGUI:
+            try:
+                for _ in range(5): pyautogui.press("volumedown")
+            except Exception:
+                pass
     elif _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             "set volume output volume (output volume of (get volume settings) - 10)"],
@@ -69,7 +125,26 @@ def volume_down():
 
 def volume_mute():
     if _OS == "Windows":
-        pyautogui.press("volumemute")
+        try:
+            vol = _get_win_volume_endpoint()
+            is_muted = vol.GetMute()
+            vol.SetMute(not is_muted, None)
+            return
+        except Exception:
+            pass
+        try:
+            import ctypes
+            VK_VOLUME_MUTE = 0xAD
+            ctypes.windll.user32.keybd_event(VK_VOLUME_MUTE, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(VK_VOLUME_MUTE, 0, 2, 0)
+            return
+        except Exception:
+            pass
+        if _PYAUTOGUI:
+            try:
+                pyautogui.press("volumemute")
+            except Exception:
+                pass
     elif _OS == "Darwin":
         subprocess.run(["osascript", "-e", "set volume with output muted"],
             capture_output=True)
@@ -81,20 +156,27 @@ def volume_set(value: int):
     value = max(0, min(100, int(value)))
     if _OS == "Windows":
         try:
-            import math
-            from ctypes import cast, POINTER
-            from comtypes import CLSCTX_ALL
-            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
-            devices   = AudioUtilities.GetSpeakers()
-            interface = devices.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-            vol       = cast(interface, POINTER(IAudioEndpointVolume))
-            vol_db    = -65.25 if value == 0 else max(-65.25, 20 * math.log10(value / 100))
-            vol.SetMasterVolumeLevel(vol_db, None)
+            vol = _get_win_volume_endpoint()
+            vol.SetMasterVolumeLevelScalar(value / 100.0, None)
             return
         except Exception as e:
-            print(f"[Settings] pycaw failed, using keypress fallback: {e}")
-            pyautogui.press("volumemute")
-            pyautogui.press("volumemute")
+            print(f"[Settings] pycaw failed: {e}")
+        try:
+            import ctypes
+            VK_VOLUME_UP = 0xAF
+            VK_VOLUME_DOWN = 0xAE
+            key = VK_VOLUME_UP if value >= 50 else VK_VOLUME_DOWN
+            for _ in range(5):
+                ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+                ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+            return
+        except Exception:
+            pass
+        if _PYAUTOGUI:
+            try:
+                pyautogui.press("volumeup" if value >= 50 else "volumedown")
+            except Exception:
+                pass
     elif _OS == "Darwin":
         subprocess.run(["osascript", "-e", f"set volume output volume {value}"],
             capture_output=True)
@@ -162,9 +244,74 @@ def brightness_down():
         except Exception as e:
             print(f"[Settings] Brightness down failed on Windows: {e}")
 
-def close_app():
-    if _OS == "Darwin": pyautogui.hotkey("command", "q")
-    else:               pyautogui.hotkey("alt", "f4")
+def close_app(target: str = ""):
+    """Closes applications by process name, app name, or window title, or closes active window if unspecified."""
+    target_raw = str(target or "").lower().strip()
+    
+    # Strip common verb and filler words
+    clean = target_raw
+    for filler in ["close ", "shut ", "exit ", "kill ", "stop ", "the ", "my ", "app ", "application ", "window ", "program "]:
+        clean = clean.replace(filler, "")
+    clean = clean.strip().replace(".exe", "")
+
+    # Common natural-language to process name mappings
+    proc_map = {
+        "chrome": ["chrome"],
+        "google chrome": ["chrome"],
+        "edge": ["msedge"],
+        "microsoft edge": ["msedge"],
+        "msedge": ["msedge"],
+        "firefox": ["firefox"],
+        "mozilla firefox": ["firefox"],
+        "brave": ["brave"],
+        "opera": ["opera"],
+        "browser": ["chrome", "msedge", "firefox", "brave", "opera", "iexplore"],
+        "browsers": ["chrome", "msedge", "firefox", "brave", "opera", "iexplore"],
+        "all browsers": ["chrome", "msedge", "firefox", "brave", "opera", "iexplore"],
+        "whatsapp": ["whatsapp"],
+        "telegram": ["telegram"],
+        "notepad": ["notepad"],
+        "calculator": ["calculatorapp", "calculator", "calc"],
+        "calc": ["calculatorapp", "calculator", "calc"],
+        "spotify": ["spotify"],
+        "vlc": ["vlc"],
+        "code": ["code"],
+        "vscode": ["code"],
+        "vs code": ["code"],
+        "word": ["winword"],
+        "winword": ["winword"],
+        "excel": ["excel"],
+        "powerpoint": ["powerpnt"],
+        "ppt": ["powerpnt"],
+        "explorer": ["explorer"],
+        "file explorer": ["explorer"],
+    }
+
+    proc_list = []
+    if clean in proc_map:
+        proc_list = proc_map[clean]
+    else:
+        for k, v in proc_map.items():
+            if k in clean or clean in k:
+                proc_list.extend(v)
+                break
+
+    if not proc_list and clean and clean not in ("active", "this", "current", ""):
+        words = [w for w in clean.split() if len(w) > 1]
+        if words:
+            proc_list = [words[0]]
+
+    if proc_list:
+        if _OS == "Windows":
+            procs_str = ",".join(f"'{p}'" for p in set(proc_list))
+            cmd = f"Stop-Process -Name {procs_str} -Force -ErrorAction SilentlyContinue; Get-Process | Where-Object {{ $_.MainWindowTitle -like '*{clean}*' }} | Stop-Process -Force -ErrorAction SilentlyContinue"
+            subprocess.run(["powershell", "-Command", cmd], capture_output=True)
+        else:
+            for p in set(proc_list):
+                subprocess.run(["pkill", "-f", p], capture_output=True)
+    else:
+        if _OS == "Darwin": pyautogui.hotkey("command", "w")
+        else:               pyautogui.hotkey("alt", "f4")
 
 def close_window():
     if _OS == "Darwin": pyautogui.hotkey("command", "w")
@@ -178,7 +325,16 @@ def minimize_window():
     if _OS == "Darwin": pyautogui.hotkey("command", "m")
     else:               pyautogui.hotkey("win", "down")
 
-def maximize_window():
+def maximize_window(app_name: str = ""):
+    if app_name:
+        try:
+            from automation_platform.automation.window_manager import window_manager
+            win = window_manager.find_window(app_name)
+            if win:
+                window_manager.activate(win.hwnd)
+                time.sleep(0.3)
+        except Exception:
+            pass
     if _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             'tell application "System Events" to keystroke "f" '
@@ -290,8 +446,59 @@ def reload_page_n(n: int):
         time.sleep(0.8)
 
 
-def scroll_up(amount: int = 500):    pyautogui.scroll(amount)
-def scroll_down(amount: int = 500):  pyautogui.scroll(-amount)
+_cs_scroll_cancel_event = threading.Event()
+
+def stop_scrolling():
+    global _cs_scroll_cancel_event
+    _cs_scroll_cancel_event.set()
+    try:
+        from actions.computer_control import stop_scrolling as cc_stop
+        cc_stop()
+    except Exception:
+        pass
+    print("[ComputerSettings] Stopped scrolling immediately.")
+
+def scroll_up(amount: int = 500, duration: float = 0.0):
+    global _cs_scroll_cancel_event
+    _cs_scroll_cancel_event.clear()
+    dur = float(duration or 0.0)
+    scroll_val = amount if amount >= 100 else 500
+    if dur > 0:
+        start = time.time()
+        while time.time() - start < dur:
+            if _cs_scroll_cancel_event.is_set():
+                break
+            try:
+                pyautogui.scroll(scroll_val)
+            except Exception:
+                pass
+            time.sleep(0.02)
+    else:
+        try:
+            pyautogui.scroll(scroll_val)
+        except Exception:
+            pass
+
+def scroll_down(amount: int = 500, duration: float = 0.0):
+    global _cs_scroll_cancel_event
+    _cs_scroll_cancel_event.clear()
+    dur = float(duration or 0.0)
+    scroll_val = amount if amount >= 100 else 500
+    if dur > 0:
+        start = time.time()
+        while time.time() - start < dur:
+            if _cs_scroll_cancel_event.is_set():
+                break
+            try:
+                pyautogui.scroll(-scroll_val)
+            except Exception:
+                pass
+            time.sleep(0.02)
+    else:
+        try:
+            pyautogui.scroll(-scroll_val)
+        except Exception:
+            pass
 
 def scroll_top():
     if _OS == "Darwin": pyautogui.hotkey("command", "up")
@@ -329,9 +536,19 @@ def select_all():
     if _OS == "Darwin": pyautogui.hotkey("command", "a")
     else:               pyautogui.hotkey("ctrl", "a")
 
-def save_file():
+def save_file(filename: str = ""):
     if _OS == "Darwin": pyautogui.hotkey("command", "s")
     else:               pyautogui.hotkey("ctrl", "s")
+    if filename:
+        time.sleep(0.6)
+        if _PYPERCLIP:
+            pyperclip.copy(str(filename))
+            time.sleep(0.1)
+            paste()
+        else:
+            pyautogui.write(str(filename), interval=0.03)
+        time.sleep(0.3)
+        pyautogui.press("enter")
 
 def press_enter():   pyautogui.press("enter")
 def press_escape():  pyautogui.press("escape")
@@ -498,17 +715,37 @@ def shutdown_computer():
         subprocess.run(["systemctl", "poweroff"], capture_output=True)
 
 ACTION_MAP: dict[str, callable] = {
+    "volume":              volume_up,
     "volume_up":           volume_up,
+    "volume_increase":     volume_up,
+    "increase_volume":     volume_up,
+    "sound_up":            volume_up,
+    "volume_higher":       volume_up,
+    "raise_volume":        volume_up,
+    "up_volume":           volume_up,
     "volume_down":         volume_down,
+    "volume_decrease":     volume_down,
+    "decrease_volume":     volume_down,
+    "sound_down":          volume_down,
+    "volume_lower":        volume_down,
+    "lower_volume":        volume_down,
+    "down_volume":         volume_down,
     "mute":                volume_mute,
     "unmute":              volume_mute,
     "toggle_mute":         volume_mute,
+    "silence":             volume_mute,
+    "brightness":          brightness_up,
     "brightness_up":       brightness_up,
+    "increase_brightness": brightness_up,
+    "brightness_increase": brightness_up,
     "brightness_down":     brightness_down,
+    "decrease_brightness": brightness_down,
+    "brightness_decrease": brightness_down,
     "sleep_display":       sleep_display,
     "screen_off":          sleep_display,
     "pause_video":         pause_video,
     "play_pause":          pause_video,
+    "close":               close_app,
     "close_app":           close_app,
     "close_window":        close_window,
     "full_screen":         full_screen,
@@ -550,6 +787,7 @@ ACTION_MAP: dict[str, callable] = {
     "escape":              press_escape,
     "screenshot":          take_screenshot,
     "lock_screen":         lock_screen,
+    "settings":            open_system_settings,
     "open_settings":       open_system_settings,
     "file_explorer":       open_file_explorer,
     "open_run":            open_run,
@@ -623,12 +861,45 @@ def computer_settings(
                 f"Please confirm by calling again with confirmed=yes."
             )
 
-    if action == "volume_set":
+    if action in ("volume_set", "set_volume", "change_volume", "adjust_volume"):
         try:
-            volume_set(int(value or 50))
-            return f"Volume set to {value}%."
+            val = value
+            if (val is None or str(val).strip() == "") and description:
+                m = re.search(r'\b(\d+)\b', str(description))
+                if m:
+                    val = int(m.group(1))
+            val_int = int(val) if val is not None and str(val).strip().isdigit() else 50
+            volume_set(val_int)
+            return f"Volume set to {val_int}%."
         except Exception as e:
             return f"Could not set volume: {e}"
+
+    if action in ("volume", "volume_up", "increase_volume", "volume_increase", "sound_up", "raise_volume", "volume_higher", "up_volume", "sound"):
+        if value is not None and str(value).strip().isdigit():
+            try:
+                val_int = int(value)
+                volume_set(val_int)
+                return f"Volume set to {val_int}%."
+            except Exception as e:
+                return f"Could not set volume: {e}"
+        desc_lower = (description or "").lower()
+        if any(w in desc_lower for w in ["down", "decrease", "lower", "reduce", " কম", "কমা"]):
+            volume_down()
+            return "Volume decreased."
+        else:
+            volume_up()
+            return "Volume increased."
+
+    if action in ("volume_down", "decrease_volume", "volume_decrease", "sound_down", "lower_volume", "volume_lower", "down_volume"):
+        if value is not None and str(value).strip().isdigit():
+            try:
+                val_int = int(value)
+                volume_set(val_int)
+                return f"Volume set to {val_int}%."
+            except Exception as e:
+                return f"Could not set volume: {e}"
+        volume_down()
+        return "Volume decreased."
 
     if action in ("type_text", "write_on_screen", "type", "write"):
         text = str(value or params.get("text", "")).strip()
@@ -652,21 +923,36 @@ def computer_settings(
         except Exception as e:
             return f"Reload failed: {e}"
 
-    if action == "scroll_up":
-        scroll_up(int(value or 500))
-        return "Scrolled up."
-
-    if action == "scroll_down":
-        scroll_down(int(value or 500))
-        return "Scrolled down."
+    if action in ("scroll_up", "scroll_down", "scroll"):
+        dur = float(params.get("duration", params.get("seconds", params.get("value", 0.0) if str(params.get("value", "")).replace('.', '', 1).isdigit() else 0.0)))
+        direction = str(params.get("direction", "down")).lower()
+        if action == "scroll_up" or direction == "up":
+            scroll_up(int(value or 500) if str(value).isdigit() else 500, duration=dur)
+            return f"Scrolled up{' for ' + str(dur) + 's' if dur > 0 else ''}."
+        else:
+            scroll_down(int(value or 500) if str(value).isdigit() else 500, duration=dur)
+            return f"Scrolled down{' for ' + str(dur) + 's' if dur > 0 else ''}."
 
     func = ACTION_MAP.get(action)
     if not func:
         return f"Unknown action: '{raw_action}'."
 
     try:
-        func()
-        return f"Done: {action}."
+        if action in ("close", "close_app"):
+            target = str(description or value or "").strip()
+            close_app(target)
+            return f"Closed {target if target else 'active application'}."
+        elif action in ("maximize", "maximize_window"):
+            app = str(description or value or "").strip()
+            maximize_window(app)
+            return f"Maximized {app if app else 'active window'}."
+        elif action in ("save", "save_file"):
+            fn = str(description or value or params.get("filename", "")).strip()
+            save_file(fn)
+            return f"Saved file {fn if fn else ''}."
+        else:
+            func()
+            return f"Done: {action}."
     except Exception as e:
         print(f"[Settings] Action failed ({action}): {e}")
         return f"Action failed ({action}): {e}"

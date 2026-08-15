@@ -13,37 +13,50 @@ BASE_DIR        = _get_base_dir()
 API_CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 
 
-def _get_api_key() -> str:
-    with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)["gemini_api_key"]
+def _get_api_keys() -> list[str]:
+    try:
+        with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        keys = list(d.get("gemini_api_keys", []))
+        primary = d.get("gemini_api_key", "").strip()
+        if primary and primary not in keys:
+            keys.insert(0, primary)
+        return [k for k in keys if k and "PLACEHOLDER" not in k]
+    except Exception:
+        return []
 
 
 def _gemini_search(query: str) -> str:
     from google import genai
 
-    client   = genai.Client(api_key=_get_api_key())
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=query,
-        config={"tools": [{"google_search": {}}]},
-    )
+    keys = _get_api_keys()
+    last_err = None
+    for key in keys:
+        try:
+            client   = genai.Client(api_key=key, http_options={"timeout": 10000})
+            response = client.models.generate_content(
+                model="gemini-3.6-flash",
+                contents=query,
+                config={"tools": [{"google_search": {}}]},
+            )
 
-    text = ""
-    for part in response.candidates[0].content.parts:
-        if hasattr(part, "text") and part.text:
-            text += part.text
+            text = ""
+            for part in response.candidates[0].content.parts:
+                if hasattr(part, "text") and part.text:
+                    text += part.text
 
-    text = text.strip()
-    if not text:
-        raise ValueError("Gemini returned an empty response.")
-    return text
+            text = text.strip()
+            if text:
+                return text
+        except Exception as e:
+            last_err = e
+            continue
+
+    raise ValueError(f"Gemini search failed: {last_err}")
 
 
 def _ddg_search(query: str, max_results: int = 6) -> list[dict]:
-    try:
-        from ddgs import DDGS
-    except ImportError:
-        from duckduckgo_search import DDGS
+    from duckduckgo_search import DDGS
 
     results = []
     with DDGS() as ddgs:
@@ -67,6 +80,7 @@ def _format_ddg(query: str, results: list[dict]) -> str:
         if r.get("url"):     lines.append(f"   {r['url']}")
         lines.append("")
     return "\n".join(lines).strip()
+
 
 def _compare(items: list[str], aspect: str) -> str:
     query = (
@@ -94,6 +108,7 @@ def _compare(items: list[str], aspect: str) -> str:
                 lines.append(f"  • {r['snippet']}")
     return "\n".join(lines)
 
+
 def web_search(
     parameters:     dict,
     response=None,
@@ -116,7 +131,7 @@ def web_search(
         player.write_log(f"[Search] {query or ', '.join(items)}")
 
     print(f"[WebSearch] 🔍 Query: {query!r}  Mode: {mode}")
-# replace: result = _gemini_search(query) block with:
+
     try:
         from or_client import client
         result = client.chat(
@@ -131,7 +146,3 @@ def web_search(
         result  = _format_ddg(query, results)
         print(f"[WebSearch] ✅ DDG: {len(results)} result(s).")
         return result
-    
-    except Exception as e:
-        print(f"[WebSearch] ❌ All backends failed: {e}")
-        return f"Search failed, sir: {e}"

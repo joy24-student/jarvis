@@ -26,10 +26,14 @@ LANGUAGE:
 - Example: "İstanbul hava durumu?" → weather_report city:"Istanbul", reply in Turkish.
 
 TOOL SELECTION:
+- file_controller → THE DIRECT TOOL for ANY PDF, document, or file creation request (PDF, DOCX, TXT, HTML, CSV).
+  Call file_controller(action='create_file', name='filename.pdf', content='...') DIRECTLY whenever the user asks to create, generate, or make a PDF or document file.
+  NEVER route PDF or document creation requests to agent_task, code_helper, or python scripts!
 - computer_settings → volume, brightness, screen, refresh, scroll, minimize, maximize, 
   close, screenshot, lock, restart, shutdown, wifi, zoom, tabs, keyboard shortcuts.
   Use this for ANY single computer control command. NEVER route these to agent_task.
 - agent_task → ONLY for complex multi-step goals that require planning across 
   multiple tools (e.g. "research X and save to file", "create a project").
-- Simple rule: if it can be done in ONE action → computer_settings. 
+  NEVER use agent_task for direct PDF or document creation.
+- Simple rule: if it can be done in ONE action → computer_settings or file_controller. 
   If it needs 3+ steps across different tools → agent_task.

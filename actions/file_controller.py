@@ -1,38 +1,70 @@
-# actions/file_controller.py
-# File management — create, delete, move, rename, list, find, organize
-
+import re
 import shutil
 from pathlib import Path
 from datetime import datetime
 import send2trash
 
+from actions.path_resolver import get_system_folder, get_user_shortcuts
+
 def _get_desktop() -> Path:
-    """Returns desktop path — works on Windows, Mac, Linux."""
-    return Path.home() / "Desktop"
+    """Returns desktop path — works on Windows (including OneDrive redirection), Mac, Linux."""
+    return get_system_folder("desktop")
 
 
 def _get_downloads() -> Path:
-    return Path.home() / "Downloads"
+    """Returns downloads path — works on Windows (including OneDrive redirection), Mac, Linux."""
+    return get_system_folder("downloads")
 
 
-def _resolve_path(raw: str) -> Path:
+def _resolve_path(raw: str, must_exist: bool = False) -> Path:
     """
     Resolves a path from user input.
-    Supports shortcuts: 'desktop', 'downloads', 'documents', 'home'
+    Supports shortcuts: 'desktop', 'downloads', 'documents', 'pictures', 'videos', 'home'
+    Also resolves prefixed paths like 'desktop/file.txt'.
+    Remaps legacy C:\\Users\\user\\Desktop to active Desktop folder on OneDrive systems.
     """
-    shortcuts = {
-        "desktop":   Path.home() / "Desktop",
-        "downloads": Path.home() / "Downloads",
-        "documents": Path.home() / "Documents",
-        "pictures":  Path.home() / "Pictures",
-        "music":     Path.home() / "Music",
-        "videos":    Path.home() / "Videos",
-        "home":      Path.home(),
-    }
-    lower = raw.strip().lower()
+    shortcuts = get_user_shortcuts()
+    raw_str = str(raw).strip()
+    lower = raw_str.lower()
     if lower in shortcuts:
         return shortcuts[lower]
-    return Path(raw).expanduser()
+
+    desktop_folder = shortcuts.get("desktop", Path.home() / "Desktop")
+
+    # If raw path contains Desktop, remap to system active desktop folder if different
+    if "desktop" in lower:
+        if r"\desktop" in lower:
+            parts = re.split(r"\\desktop\\?", raw_str, flags=re.IGNORECASE)
+            if len(parts) > 1 and parts[1]:
+                return desktop_folder / parts[1]
+            return desktop_folder
+        elif "/desktop" in lower:
+            parts = re.split(r"/desktop/?", raw_str, flags=re.IGNORECASE)
+            if len(parts) > 1 and parts[1]:
+                return desktop_folder / parts[1]
+            return desktop_folder
+
+    p = Path(raw_str).expanduser()
+    if len(p.parts) > 1:
+        first = p.parts[0].lower()
+        if first in shortcuts:
+            return shortcuts[first] / Path(*p.parts[1:])
+
+    if p.is_absolute() or p.exists():
+        return p
+
+    if must_exist:
+        try:
+            from actions.send_message import _find_system_file
+            found = _find_system_file(raw_str)
+            if found:
+                return found
+        except Exception:
+            pass
+
+    if not p.is_absolute():
+        return desktop_folder / p.name if len(p.parts) == 1 else desktop_folder / p
+    return p
 
 
 def _format_size(bytes_size: int) -> str:
@@ -47,7 +79,7 @@ def _format_size(bytes_size: int) -> str:
 def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
     """Lists files and folders in a directory."""
     try:
-        target = _resolve_path(path)
+        target = _resolve_path(path, must_exist=True)
         if not target.exists():
             return f"Path not found: {target}"
         if not target.is_dir():
@@ -75,12 +107,28 @@ def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
 
 
 def create_file(path: str, content: str = "") -> str:
-    """Creates a new file with optional content."""
+    """Creates a new file with optional content. Generates valid PDF if extension is .pdf."""
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path, must_exist=False)
         target.parent.mkdir(parents=True, exist_ok=True)
+
+        if target.suffix.lower() == ".pdf":
+            try:
+                from actions.integrations.pdf_builder import build_supreme_pdf
+                result = build_supreme_pdf(target, content, title=target.stem.replace("_", " ").title())
+                if target.exists() and target.stat().st_size > 0:
+                    return result
+            except Exception as pdf_err:
+                print(f"[file_controller] PDF builder error: {pdf_err}")
+            
+            try:
+                from actions.integrations.pdf_builder import _build_reportlab_pdf
+                return _build_reportlab_pdf(target, content, title=target.stem.replace("_", " ").title())
+            except Exception as rl_err:
+                return f"Could not create PDF: {rl_err}"
+
         target.write_text(content, encoding="utf-8")
-        return f"File created: {target.name}"
+        return f"File created: {target.name} at {target}"
     except Exception as e:
         return f"Could not create file: {e}"
 
@@ -88,7 +136,7 @@ def create_file(path: str, content: str = "") -> str:
 def create_folder(path: str) -> str:
     """Creates a new folder (and parent folders if needed)."""
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path, must_exist=False)
         target.mkdir(parents=True, exist_ok=True)
         return f"Folder created: {target}"
     except Exception as e:
@@ -101,15 +149,14 @@ def delete_file(path: str, confirm: bool = True) -> str:
     Moves to Recycle Bin on Windows if possible, otherwise permanent delete.
     """
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path)
         if not target.exists():
             return f"Not found: {path}"
 
         try:
-
             send2trash.send2trash(str(target))
             return f"Moved to Recycle Bin: {target.name}"
-        except ImportError:
+        except Exception:
             pass
 
         # Fallback: permanent delete
@@ -129,7 +176,7 @@ def delete_file(path: str, confirm: bool = True) -> str:
 def move_file(source: str, destination: str) -> str:
     """Moves a file or folder to a new location."""
     try:
-        src  = Path(source).expanduser()
+        src  = _resolve_path(source)
         dst  = _resolve_path(destination)
 
         if not src.exists():
@@ -149,7 +196,7 @@ def move_file(source: str, destination: str) -> str:
 def copy_file(source: str, destination: str) -> str:
     """Copies a file or folder."""
     try:
-        src = Path(source).expanduser()
+        src = _resolve_path(source)
         dst = _resolve_path(destination)
 
         if not src.exists():
@@ -174,7 +221,7 @@ def copy_file(source: str, destination: str) -> str:
 def rename_file(path: str, new_name: str) -> str:
     """Renames a file or folder."""
     try:
-        target   = Path(path).expanduser()
+        target   = _resolve_path(path)
         new_path = target.parent / new_name
 
         if not target.exists():
@@ -192,7 +239,7 @@ def rename_file(path: str, new_name: str) -> str:
 def read_file(path: str, max_chars: int = 3000) -> str:
     """Reads and returns the content of a text file."""
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path)
         if not target.exists():
             return f"File not found: {path}"
         if not target.is_file():
@@ -210,7 +257,7 @@ def read_file(path: str, max_chars: int = 3000) -> str:
 def write_file(path: str, content: str, append: bool = False) -> str:
     """Writes or appends content to a file."""
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         mode = "a" if append else "w"
         with open(target, mode, encoding="utf-8") as f:
@@ -367,7 +414,7 @@ def organize_desktop() -> str:
 def get_file_info(path: str) -> str:
     """Returns detailed information about a file."""
     try:
-        target = Path(path).expanduser()
+        target = _resolve_path(path)
         if not target.exists():
             return f"Not found: {path}"
 
@@ -407,7 +454,15 @@ def file_controller(
     result = "Unknown action."
 
     try:
-        if action == "list":
+        if action in ("open", "open_file", "open_folder", "launch", "show"):
+            from actions.file_opener import resolve_and_open_path
+            target = name if name else path
+            if name and path and path.lower() not in ("desktop", "downloads", "documents", "home"):
+                target = _full_path(path, name)
+            ok, msg = resolve_and_open_path(target)
+            result = msg
+
+        elif action == "list":
             result = list_files(path)
 
         elif action == "create_file":
@@ -423,12 +478,14 @@ def file_controller(
             result = delete_file(full)
 
         elif action == "move":
-            full = _full_path(path, name)
-            result = move_file(full, parameters.get("destination", ""))
+            src_val = parameters.get("source") or _full_path(path, name)
+            dst_val = parameters.get("destination", "")
+            result = move_file(src_val, dst_val)
 
         elif action == "copy":
-            full = _full_path(path, name)
-            result = copy_file(full, parameters.get("destination", ""))
+            src_val = parameters.get("source") or _full_path(path, name)
+            dst_val = parameters.get("destination", "")
+            result = copy_file(src_val, dst_val)
 
         elif action == "rename":
             full = _full_path(path, name)

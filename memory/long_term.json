@@ -1,0 +1,107 @@
+{
+  "identity": {
+    "user_name": {
+      "value": "JOY SAHA",
+      "updated": "2026-07-29"
+    },
+    "name": {
+      "value": "Joy",
+      "updated": "2026-08-06"
+    },
+    "language": {
+      "value": "Bengali",
+      "updated": "2026-08-05"
+    },
+    "location": {
+      "value": "Lalmonirhat, Bangladesh",
+      "updated": "2026-08-13"
+    },
+    "ai_nickname": {
+      "value": "Cypher",
+      "updated": "2026-08-06"
+    },
+    "city": {
+      "value": "Lalmonirhat",
+      "updated": "2026-08-06"
+    }
+  },
+  "preferences": {
+    "language_preference": {
+      "value": "English",
+      "updated": "2026-08-06"
+    },
+    "language": {
+      "value": "English",
+      "updated": "2026-08-06"
+    }
+  },
+  "projects": {
+    "user_app": {
+      "value": "Has an existing app",
+      "updated": "2026-08-05"
+    },
+    "automated_payment_bed": {
+      "value": "Working on an automated payment bed project",
+      "updated": "2026-08-06"
+    },
+    "computer_vision_system": {
+      "value": "Wants to build a computer vision system",
+      "updated": "2026-08-06"
+    },
+    "high_performance_computer_vision_system": {
+      "value": "Building a high-performance computer vision system",
+      "updated": "2026-08-06"
+    },
+    "production_deployment": {
+      "value": "Worked on production-level project deployment for over 4 hours",
+      "updated": "2026-08-13"
+    },
+    "project_work": {
+      "value": "Working on a project with production issues",
+      "updated": "2026-08-13"
+    },
+    "notes": {
+      "arrives_at_9am": {
+        "value": "Usually arrives at 9 AM",
+        "updated": "2026-08-13"
+      }
+    }
+  },
+  "relationships": {
+    "elder_sister": {
+      "value": "Has an elder sister (didi)",
+      "updated": "2026-08-09"
+    }
+  },
+  "wishes": {},
+  "notes": {
+    "gaming_context": {
+      "value": "User mentioned 'enemy is gone' - likely gaming related.",
+      "updated": "2026-07-29"
+    },
+    "free_api_github_repo": {
+      "value": "GitHub repo lists 134 free APIs from 40+ providers including Gemini, Rock, Nvidia with permanent free tier.",
+      "updated": "2026-07-31"
+    },
+    "possible_typo": {
+      "value": "User said 'I am unstack' (likely typo for 'unstuck')",
+      "updated": "2026-08-05"
+    },
+    "remember_instruction": {
+      "value": "Remember user's words every 10 minutes.",
+      "updated": "2026-08-05"
+    },
+    "subscription_status": {
+      "value": "Considering paying 1 dollar for 10 days of access",
+      "updated": "2026-08-05"
+    },
+    "ai_nickname_suggestion": {
+      "value": "User thinking of nicknames for JARVIS",
+      "updated": "2026-08-06"
+    },
+    "workflow_status": {
+      "value": "Starting 7-step workflow",
+      "updated": "2026-08-09"
+    }
+  }
+}

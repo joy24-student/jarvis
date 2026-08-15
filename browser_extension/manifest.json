@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS Supreme Web Suite & AI Automator",
+  "version": "4.1.0",
+  "description": "Enterprise-Grade Browser Extension for JARVIS. Features live WebSocket sync, Ad/Adult Safety Blocker, History DB Sync, Autonomous Pattern Learner, Notification Reader, REST API Sniffer, Media Extractor, AI Vision Crop (Alt+V), and Chrome SidePanel Studio.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "webNavigation",
+    "history",
+    "sidePanel",
+    "tabs",
+    "clipboardRead",
+    "clipboardWrite",
+    "declarativeNetRequest",
+    "cookies",
+    "notifications"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "toggle_vision_crop": {
+      "suggested_key": {
+        "default": "Alt+V",
+        "mac": "Alt+V"
+      },
+      "description": "Trigger JARVIS AI Vision Crop Inspector"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "core/ad_safety_blocker.js",
+        "core/history_sync.js",
+        "core/autonomous_learner.js",
+        "core/page_summarizer.js",
+        "core/ai_stream_detector.js",
+        "core/selector_engine.js",
+        "core/notification_reader.js",
+        "core/network_sniffer.js",
+        "core/media_extractor.js",
+        "core/session_manager.js",
+        "core/vision_inspector.js",
+        "core/performance_monitor.js",
+        "content_script.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JARVIS Supreme Suite"
+  },
+  "side_panel": {
+    "default_path": "ui/sidepanel.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

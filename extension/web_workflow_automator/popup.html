@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JARVIS Web Automator</title>
+  <style>
+    body {
+      width: 320px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #000a12;
+      color: #8ffcff;
+      margin: 0;
+      padding: 14px;
+      box-sizing: border-box;
+    }
+    h2 {
+      font-size: 14px;
+      margin: 0 0 10px 0;
+      color: #00d4ff;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card {
+      background: #01121d;
+      border: 1px solid #0d3347;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 6px;
+      border: none;
+      border-radius: 4px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-record { background: #ff3355; color: #fff; }
+    .btn-stop { background: #ffcc00; color: #000; }
+    .btn-sidepanel { background: #00d4ff; color: #000; }
+    .btn-crop { background: #00ff88; color: #000; }
+    .btn-summary { background: #9d4edd; color: #fff; }
+    .btn-ai { background: #ff6b00; color: #fff; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .badge-active { background: #003822; color: #00ff88; border: 1px solid #00ff88; }
+    .badge-disabled { background: #38000a; color: #ff3355; border: 1px solid #ff3355; }
+    
+    .output-box {
+      background: #00060a;
+      border: 1px solid #0d3347;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 11px;
+      color: #d8f8ff;
+      max-height: 120px;
+      overflow-y: auto;
+      margin-top: 8px;
+      white-space: pre-wrap;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h2>
+    <span>🤖 JARVIS Suite v4</span>
+    <span id="adblock-badge" class="badge badge-active">SHIELD ACTIVE</span>
+  </h2>
+  
+  <!-- Ad & Popup Blocker Card -->
+  <div class="card">
+    <div class="toggle-row">
+      <span>🛡️ Ad & Popup Blocker</span>
+      <input type="checkbox" id="adblock-toggle" checked>
+    </div>
+  </div>
+
+  <!-- AI Tools Card -->
+  <div class="card">
+    <button id="crop-vision-btn" class="btn btn-crop">📐 CROP & ANALYZE VISION</button>
+    <button id="summarize-btn" class="btn btn-summary">📄 SUMMARIZE PAGE</button>
+    <button id="ai-content-btn" class="btn btn-ai">✨ GENERATE AI CONTENT</button>
+  </div>
+
+  <!-- Macro & Workflow Card -->
+  <div class="card">
+    <button id="record-btn" class="btn btn-record">🔴 RECORD MACRO</button>
+    <button id="stop-btn" class="btn btn-stop" style="display:none;">⏹ STOP RECORDING</button>
+    <button id="sidepanel-btn" class="btn btn-sidepanel">📐 OPEN VISUAL DIRECTOR</button>
+  </div>
+
+  <div id="output-log" class="output-box"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

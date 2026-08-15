@@ -1,0 +1,16 @@
+{
+  "name": "capcut_autocaptions_and_export",
+  "app": "capcut",
+  "description": "Generate auto captions and export video",
+  "steps": [
+    {
+      "name": "Generate Captions",
+      "action": "auto_captions",
+      "delay_after": 3.0
+    },
+    {
+      "name": "Export Video",
+      "action": "export_video"
+    }
+  ]
+}

@@ -1,9 +1,26 @@
+import os
+import warnings
 import asyncio
 import threading
 import json
 import sys
 import traceback
 from pathlib import Path
+
+os.environ["QT_LOGGING_RULES"] = "qt.qpa.window.warning=false"
+warnings.filterwarnings("ignore", message=".*non-data parts.*")
+
+if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+if sys.stderr and hasattr(sys.stderr, "reconfigure"):
+    try:
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 import sounddevice as sd
 from google import genai
@@ -31,6 +48,7 @@ from actions.dev_agent         import dev_agent
 from actions.web_search        import web_search as web_search_action
 from actions.computer_control  import computer_control
 from actions.game_updater      import game_updater
+from actions.ai_studio_bridge  import start_bridge_server
 
 
 def get_base_dir():
@@ -216,14 +234,16 @@ TOOL_DECLARATIONS = [
         "name": "browser_control",
         "description": (
             "Controls the web browser. Use for: opening websites, searching the web, "
+            "switching tabs ('switch_tab' / 'switch'), reopening recent history tabs ('reopen_tab'), "
+            "viewing/searching browser history ('get_history' / 'search_history'), "
             "clicking elements, filling forms, scrolling, any web-based task."
         ),
         "parameters": {
             "type": "OBJECT",
             "properties": {
-                "action":      {"type": "STRING", "description": "go_to | search | click | type | scroll | fill_form | smart_click | smart_type | get_text | press | close"},
+                "action":      {"type": "STRING", "description": "go_to | search | switch_tab | reopen_tab | get_history | search_history | click | type | scroll | fill_form | smart_click | smart_type | get_text | press | close"},
                 "url":         {"type": "STRING", "description": "URL for go_to action"},
-                "query":       {"type": "STRING", "description": "Search query for search action"},
+                "query":       {"type": "STRING", "description": "Search query for search/history action"},
                 "selector":    {"type": "STRING", "description": "CSS selector for click/type"},
                 "text":        {"type": "STRING", "description": "Text to click or type"},
                 "description": {"type": "STRING", "description": "Element description for smart_click/smart_type"},
@@ -236,7 +256,11 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "file_controller",
-        "description": "Manages files and folders: list, create, delete, move, copy, rename, read, write, find, disk usage.",
+        "description": (
+            "THE DIRECT TOOL for ANY file or document creation request (PDF, DOCX, TXT, HTML, CSV). "
+            "Call file_controller(action='create_file', name='document.pdf', content='...') DIRECTLY whenever the user asks to create, make, generate, or save a PDF, document, or file. "
+            "NEVER route PDF or document creation requests to agent_task, code_helper, or python scripts!"
+        ),
         "parameters": {
             "type": "OBJECT",
             "properties": {
@@ -245,7 +269,7 @@ TOOL_DECLARATIONS = [
                 "destination": {"type": "STRING", "description": "Destination path for move/copy"},
                 "new_name":    {"type": "STRING", "description": "New name for rename"},
                 "content":     {"type": "STRING", "description": "Content for create_file/write"},
-                "name":        {"type": "STRING", "description": "File name to search for"},
+                "name":        {"type": "STRING", "description": "File name to search/create (e.g. report.pdf)"},
                 "extension":   {"type": "STRING", "description": "File extension to search (e.g. .pdf)"},
                 "count":       {"type": "INTEGER", "description": "Number of results for largest"},
             },
@@ -269,7 +293,10 @@ TOOL_DECLARATIONS = [
     },
     {
         "name": "code_helper",
-        "description": "Writes, edits, explains, runs, or builds code files.",
+        "description": (
+            "Writes, edits, explains, runs, or builds code files for programming tasks. "
+            "DO NOT use to create PDF or document files for the user — use file_controller directly."
+        ),
         "parameters": {
             "type": "OBJECT",
             "properties": {
@@ -304,7 +331,8 @@ TOOL_DECLARATIONS = [
         "description": (
             "Executes complex multi-step tasks requiring multiple different tools. "
             "Examples: 'research X and save to file', 'find and organize files'. "
-            "DO NOT use for single commands. NEVER use for Steam/Epic — use game_updater."
+            "DO NOT use for single commands. NEVER use for Steam/Epic — use game_updater. "
+            "NEVER use for direct PDF or document file creation — use file_controller directly."
         ),
         "parameters": {
             "type": "OBJECT",
@@ -504,6 +532,21 @@ class JarvisLive:
         self._speaking_lock = threading.Lock()
         self.ui.on_text_command = self._on_text_command
 
+    def _safe_put_out_queue(self, item):
+        if not self.out_queue:
+            return
+        try:
+            self.out_queue.put_nowait(item)
+        except asyncio.QueueFull:
+            try:
+                self.out_queue.get_nowait()
+            except Exception:
+                pass
+            try:
+                self.out_queue.put_nowait(item)
+            except Exception:
+                pass
+
     def _on_text_command(self, text: str):
         if not self._loop or not self.session:
             return
@@ -524,6 +567,8 @@ class JarvisLive:
             self.ui.set_state("LISTENING")
 
     def speak(self, text: str):
+        if text and text.strip():
+            self.ui.show_subtitle(text.strip(), final=True)
         if not self._loop or not self.session:
             return
         asyncio.run_coroutine_threadsafe(
@@ -590,8 +635,9 @@ class JarvisLive:
                 print(f"[Memory] 💾 save_memory: {category}/{key} = {value}")
             if not self.ui.muted:
                 self.ui.set_state("LISTENING")
+            fc_id = getattr(fc, "id", None) or name
             return types.FunctionResponse(
-                id=fc.id, name=name,
+                id=fc_id, name=name,
                 response={"result": "ok", "silent": True}
             )
 
@@ -706,15 +752,20 @@ class JarvisLive:
 
         print(f"[JARVIS] 📤 {name} → {str(result)[:80]}")
 
+        fc_id = getattr(fc, "id", None) or name
+        res_str = str(result)
+        if len(res_str) > 1500:
+            res_str = res_str[:1500] + "... (truncated)"
+
         return types.FunctionResponse(
-            id=fc.id, name=name,
-            response={"result": result}
+            id=fc_id, name=name,
+            response={"result": res_str}
         )
 
     async def _send_realtime(self):
         while True:
             msg = await self.out_queue.get()
-            await self.session.send_realtime_input(media=msg)
+            await self.session.send_realtime_input(audio=msg)
 
     async def _listen_audio(self):
         print("[JARVIS] 🎤 Mic started")
@@ -726,8 +777,8 @@ class JarvisLive:
             if not jarvis_speaking and not self.ui.muted:
                 data = indata.tobytes()
                 loop.call_soon_threadsafe(
-                    self.out_queue.put_nowait,
-                    {"data": data, "mime_type": "audio/pcm"}
+                    self._safe_put_out_queue,
+                    {"data": data, "mime_type": f"audio/pcm;rate={SEND_SAMPLE_RATE}"}
                 )
 
         try:
@@ -764,6 +815,7 @@ class JarvisLive:
                             txt = sc.output_transcription.text.strip()
                             if txt:
                                 out_buf.append(txt)
+                                self.ui.show_subtitle(" ".join(out_buf), final=False)
 
                         if sc.input_transcription and sc.input_transcription.text:
                             txt = sc.input_transcription.text.strip()
@@ -781,6 +833,7 @@ class JarvisLive:
                             full_out = " ".join(out_buf).strip()
                             if full_out:
                                 self.ui.write_log(f"Jarvis: {full_out}")
+                                self.ui.show_subtitle(full_out, final=True)
                             out_buf = []
 
                             if full_in and len(full_in) > 5:
@@ -796,9 +849,12 @@ class JarvisLive:
                             print(f"[JARVIS] 📞 {fc.name}")
                             fr = await self._execute_tool(fc)
                             fn_responses.append(fr)
-                        await self.session.send_tool_response(
-                            function_responses=fn_responses
-                        )
+                        try:
+                            await self.session.send_tool_response(
+                                function_responses=fn_responses
+                            )
+                        except Exception as e_tr:
+                            print(f"[JARVIS] ⚠️ Tool response send error: {e_tr}")
 
         except Exception as e:
             print(f"[JARVIS] ❌ Recv: {e}")
@@ -832,7 +888,7 @@ class JarvisLive:
     async def run(self):
         client = genai.Client(
             api_key=_get_api_key(),
-            http_options={"api_version": "v1beta"}
+            http_options={"api_version": "v1alpha"}
         )
 
         while True:
@@ -869,11 +925,26 @@ class JarvisLive:
             await asyncio.sleep(3)
 
 def main():
+    try:
+        start_bridge_server()
+    except Exception as e:
+        print(f"[AI Studio Bridge] ⚠️ Startup warning: {e}")
+
     ui = JarvisUI("face.png")
 
     def runner():
         ui.wait_for_api_key()
         jarvis = JarvisLive(ui)
+
+        try:
+            from automation_platform.browser_bridge import BrowserBridgeServer
+            def _on_crop(result_text, data):
+                ui.write_log(f"Vision Crop: {result_text}")
+                jarvis.speak(result_text)
+            BrowserBridgeServer.get_instance().on_crop_result = _on_crop
+        except Exception:
+            pass
+
         try:
             asyncio.run(jarvis.run())
         except KeyboardInterrupt:

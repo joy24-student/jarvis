@@ -1,0 +1,23 @@
+{
+  "name": "solidworks_create_and_export_stl",
+  "app": "solidworks",
+  "description": "Create a new part, rebuild, and export as STL",
+  "steps": [
+    {
+      "name": "Create New Part",
+      "action": "create_part"
+    },
+    {
+      "name": "Rebuild Model",
+      "action": "rebuild",
+      "delay_after": 1.0
+    },
+    {
+      "name": "Export STL",
+      "action": "export",
+      "params": {
+        "format": "stl"
+      }
+    }
+  ]
+}

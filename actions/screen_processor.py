@@ -12,7 +12,10 @@ import mss
 import mss.tools
 import sounddevice as sd
 import numpy as np
+import warnings
 from pathlib import Path
+
+warnings.filterwarnings("ignore", message=".*non-data parts.*")
 
 try:
     import PIL.Image
@@ -182,7 +185,7 @@ class _LiveSession:
 
         client = genai.Client(
             api_key=_get_api_key(),
-            http_options={"api_version": "v1beta"}
+            http_options={"api_version": "v1alpha"}
         )
 
         config = types.LiveConnectConfig(

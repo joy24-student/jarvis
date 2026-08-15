@@ -28,18 +28,55 @@ BASE_DIR           = get_base_dir()
 API_CONFIG_PATH    = BASE_DIR / "config" / "api_keys.json"
 DESKTOP            = Path.home() / "Desktop"
 MAX_BUILD_ATTEMPTS = 3
-GEMINI_MODEL       = "gemini-2.5-flash"
+GEMINI_MODEL       = "gemini-3.6-flash"
 
 
-def _get_api_key() -> str:
-    with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)["gemini_api_key"]
+def _get_api_keys() -> list[str]:
+    try:
+        with open(API_CONFIG_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        keys = list(d.get("gemini_api_keys", []))
+        primary = d.get("gemini_api_key", "").strip()
+        if primary and primary not in keys:
+            keys.insert(0, primary)
+        return [k for k in keys if k and "PLACEHOLDER" not in k]
+    except Exception:
+        return []
+
+
+class ResponseWrapper:
+    def __init__(self, text: str):
+        self.text = text
+
+
+class GeminiWrapper:
+    def __init__(self, model_name: str):
+        self.model_name = model_name
+
+    def generate_content(self, contents, **kwargs):
+        from google import genai
+        keys = _get_api_keys()
+        last_err = None
+        for key in keys:
+            try:
+                client = genai.Client(api_key=key, http_options={"timeout": 10000})
+                res = client.models.generate_content(model=self.model_name, contents=contents)
+                if res and hasattr(res, "text") and res.text:
+                    return res
+            except Exception as e:
+                last_err = e
+                continue
+        try:
+            from or_client import client as or_c
+            prompt = contents if isinstance(contents, str) else str(contents)
+            text = or_c.chat(prompt)
+            return ResponseWrapper(text)
+        except Exception as e:
+            raise RuntimeError(f"All AI providers failed: {last_err} | {e}")
 
 
 def _get_gemini(model: str = GEMINI_MODEL):
-    import google.generativeai as genai
-    genai.configure(api_key=_get_api_key())
-    return genai.GenerativeModel(model)
+    return GeminiWrapper(model)
 
 
 def _clean_code(text: str) -> str:

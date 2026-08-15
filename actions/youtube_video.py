@@ -266,16 +266,16 @@ def _handle_play(parameters: dict, player) -> str:
     if player:
         player.write_log(f"[YouTube] Searching: {query}")
 
-    print(f"[YouTube] 🔍 Scraping first non-Shorts video for: {query}")
+    print(f"[YouTube] Scraping first non-Shorts video for: {query}")
 
     video_url = _scrape_first_video_url(query)
 
     if video_url:
-        print(f"[YouTube] ▶️ Opening: {video_url}")
+        print(f"[YouTube] Opening: {video_url}")
         _open_url(video_url)
         return f"Playing: {query}"
 
-    print(f"[YouTube] ⚠️ Scrape failed, opening filtered search page")
+    print(f"[YouTube] Scrape failed, opening filtered search page")
     fallback_url = (
         f"https://www.youtube.com/results"
         f"?search_query={quote_plus(query)}"
@@ -380,11 +380,106 @@ def _handle_trending(parameters: dict, player, speak) -> str:
 
     return result
 
+def _handle_download(parameters: dict, player, speak) -> str:
+    """
+    Download a YouTube video using yt-dlp.
+    Supports downloading by URL or by search query.
+    Output is saved to ~/Desktop/JARVIS Downloads/
+    """
+    url = parameters.get("url", "").strip()
+    query = parameters.get("query", "").strip()
+
+    # If query contains a YouTube URL, extract it
+    if not url and _is_valid_youtube_url(query):
+        url = query
+        query = ""
+
+    if not url and query:
+        # Find the video URL via search
+        url = _scrape_first_video_url(query)
+        if not url:
+            return f"Could not find a video for '{query}', sir."
+
+    if not url:
+        url = _ask_for_url("Please enter YouTube Video URL or Search Query to download:")
+        if not url:
+            return "No URL or query provided, sir. Download cancelled."
+        if not _is_valid_youtube_url(url):
+            # Treat as search query
+            url = _scrape_first_video_url(url)
+            if not url:
+                return "Could not find a matching video on YouTube, sir."
+
+    download_dir = Path.home() / "Desktop" / "JARVIS Downloads"
+    download_dir.mkdir(parents=True, exist_ok=True)
+
+    if speak:
+        speak("Starting video download for you, sir. One moment.")
+
+    if player:
+        player.write_log(f"[YouTube] Downloading: {url}")
+
+    # Method 1: yt-dlp Python API with fallback single-file format (no ffmpeg requirement)
+    try:
+        import yt_dlp  # type: ignore
+        ydl_opts = {
+            "format": "best[ext=mp4]/best",
+            "outtmpl": str(download_dir / "%(title)s.%(ext)s"),
+            "quiet": True,
+            "no_warnings": True,
+            "nocheckcertificate": True,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            title = info.get("title", "YouTube Video")
+        if speak:
+            speak(f"Download complete, sir. '{title}' saved to your Desktop in JARVIS Downloads.")
+        # Open Downloads folder
+        try:
+            if is_windows():
+                subprocess.Popen(["explorer", str(download_dir)])
+            elif is_mac():
+                subprocess.Popen(["open", str(download_dir)])
+            else:
+                subprocess.Popen(["xdg-open", str(download_dir)])
+        except Exception:
+            pass
+        return f"Downloaded: '{title}' -> {download_dir}"
+    except ImportError:
+        pass
+    except Exception as e:
+        print(f"[YouTube] yt-dlp download failed: {e}")
+
+    # Method 2: yt-dlp CLI fallback
+    ytdlp_path = shutil.which("yt-dlp")
+    if ytdlp_path:
+        try:
+            cmd = [ytdlp_path, "-f", "best[ext=mp4]/best", "-o",
+                   str(download_dir / "%(title)s.%(ext)s"), url]
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            if result.returncode == 0:
+                if speak:
+                    speak("Download complete, sir. File saved to Desktop JARVIS Downloads.")
+                try:
+                    subprocess.Popen(["explorer", str(download_dir)])
+                except Exception:
+                    pass
+                return f"Downloaded to {download_dir}"
+        except Exception as e:
+            print(f"[YouTube] yt-dlp CLI failed: {e}")
+
+    # Fallback: Open download page in browser
+    _open_url(url)
+    return ("yt-dlp issue encountered, sir. I've opened the video in your browser. "
+            "You can download directly or run: pip install --upgrade yt-dlp")
+
+
 _ACTION_MAP = {
     "play":      _handle_play,
     "summarize": _handle_summarize,
     "get_info":  _handle_get_info,
     "trending":  _handle_trending,
+    "download":  _handle_download,
 }
 
 
@@ -400,13 +495,13 @@ def youtube_video(
 
     if player:
         player.write_log(f"[YouTube] Action: {action}")
-    print(f"[YouTube] ▶️  Action: {action}  Params: {params}")
+    print(f"[YouTube] Action: {action} Params: {params}")
 
     handler = _ACTION_MAP.get(action)
     if handler is None:
         return (
             f"Unknown YouTube action: '{action}'. "
-            "Available: play, summarize, get_info, trending."
+            "Available: play, download, summarize, get_info, trending."
         )
 
     try:
@@ -414,5 +509,5 @@ def youtube_video(
             return handler(params, player) or "Done."
         return handler(params, player, speak) or "Done."
     except Exception as e:
-        print(f"[YouTube] ❌ Error in {action}: {e}")
+        print(f"[YouTube] Error in {action}: {e}")
         return f"YouTube {action} failed, sir: {e}"

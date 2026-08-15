@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JARVIS Supreme SidePanel Studio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #000a12;
+      color: #8ffcff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 11px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      background: #00060a;
+      border-bottom: 1px solid #0d3347;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #00d4ff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 10px;
+      background: #001520;
+      border: 1px solid #0d3347;
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #ff3355;
+    }
+    .dot.connected {
+      background: #00ff88; box-shadow: 0 0 6px #00ff88;
+    }
+    .nav-tabs {
+      display: flex;
+      background: #00101a;
+      border-bottom: 1px solid #0d3347;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 7px 3px;
+      background: transparent;
+      border: none;
+      color: #5ab8cc;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      color: #00d4ff;
+      border-bottom-color: #00d4ff;
+      background: #001826;
+    }
+    .content-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .panel-view { display: none; }
+    .panel-view.active { display: block; }
+
+    .card {
+      background: #001520;
+      border: 1px solid #0d3347;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 10px;
+      font-weight: bold;
+      color: #00d4ff;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .card-body { color: #d8f8ff; font-size: 11px; line-height: 1.3; }
+    .btn {
+      width: 100%;
+      background: #002d44;
+      color: #00d4ff;
+      border: 1px solid #0d6680;
+      border-radius: 4px;
+      padding: 5px 8px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+    .btn:hover { background: #003a57; border-color: #00ffff; color: #ffffff; }
+    .btn-green { background: #003a25; color: #00ff88; border-color: #00aa55; }
+    .btn-green:hover { background: #005537; border-color: #00ff88; color: #ffffff; }
+
+    .list-item {
+      background: #00101a;
+      border: 1px solid #0d2838;
+      padding: 5px 7px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .list-item:hover { border-color: #00d4ff; background: #001a29; }
+    .list-title { font-weight: bold; color: #8ffcff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+    .list-sub { font-size: 9px; color: #4a8fa3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+    
+    input[type="text"] {
+      width: 100%;
+      background: #001520;
+      border: 1px solid #0d3347;
+      border-radius: 4px;
+      color: #d8f8ff;
+      padding: 5px;
+      margin-bottom: 6px;
+      font-size: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="title">🤖 JARVIS Supreme Studio</div>
+    <div class="status-badge">
+      <div id="dot" class="dot"></div>
+      <span id="statusText">Disconnected</span>
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <button class="tab-btn active" data-tab="tab-sync">⚡ Sync</button>
+    <button class="tab-btn" data-tab="tab-summary">📄 Summary</button>
+    <button class="tab-btn" data-tab="tab-media">🎬 Media</button>
+    <button class="tab-btn" data-tab="tab-notifications">🔔 Toasts</button>
+    <button class="tab-btn" data-tab="tab-history">📜 History</button>
+  </div>
+
+  <div class="content-area">
+
+    <!-- Tab 1: Sync & Tools -->
+    <div id="tab-sync" class="panel-view active">
+      <div class="card">
+        <div class="card-title">JARVIS Connection Status</div>
+        <div class="card-body">
+          Host: <b>ws://127.0.0.1:8765</b><br>
+          Status: <b id="syncStateText" style="color:#ff3355;">Disconnected</b>
+        </div>
+        <button id="reconnectBtn" class="btn">⚡ Reconnect WebSocket</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👁️ AI Vision Crop Inspector</div>
+        <div class="card-body">
+          Press <b>Alt+V</b> or click below to crop any image/text region on screen for Gemini 1.5 Flash Vision.
+        </div>
+        <button id="triggerVisionBtn" class="btn btn-green">👁️ Crop Region (Alt+V)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🛡️ Safety Shield Metrics</div>
+        <div class="card-body">
+          Ads & Trackers Blocked: <b id="adsBlockedCount" style="color:#00ff88;">0</b><br>
+          Adult Content Blocked: <b id="adultBlockedCount" style="color:#ff3355;">0</b>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: AI Summary -->
+    <div id="tab-summary" class="panel-view">
+      <div class="card">
+        <div class="card-title">📄 Page AI Summary</div>
+        <div id="summaryContent" class="card-body">Scanning webpage content...</div>
+        <button id="rescanBtn" class="btn">⟳ Rescan Page</button>
+      </div>
+    </div>
+
+    <!-- Tab 3: Media Extractor -->
+    <div id="tab-media" class="panel-view">
+      <div class="card">
+        <div class="card-title">🎬 Media Extractor (Voice Download)</div>
+        <div class="card-body">
+          Say <i>"JARVIS download media"</i> or click below to extract high-res images, videos, and PDFs.
+        </div>
+        <button id="downloadMediaBtn" class="btn btn-green">📥 Extract & Download Media</button>
+      </div>
+      <div id="mediaList"></div>
+    </div>
+
+    <!-- Tab 4: Notifications & Toasts -->
+    <div id="tab-notifications" class="panel-view">
+      <div class="card">
+        <div class="card-title">🔔 Notification & Toast Reader</div>
+        <div class="card-body">
+          Captures browser notifications, web alerts, and modal popups.
+        </div>
+      </div>
+      <div id="toastList">
+        <div class="list-sub" style="padding:10px;text-align:center;">No notifications captured yet.</div>
+      </div>
+    </div>
+
+    <!-- Tab 5: History Search -->
+    <div id="tab-history" class="panel-view">
+      <input type="text" id="historySearch" placeholder="Search history synced with JARVIS DB...">
+      <div id="historyList"></div>
+    </div>
+
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

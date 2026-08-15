@@ -28,7 +28,8 @@ def _get_desktop() -> Path:
         xdg = os.environ.get("XDG_DESKTOP_DIR", "")
         if xdg and Path(xdg).exists():
             return Path(xdg)
-    return Path.home() / "Desktop"
+    from actions.path_resolver import get_system_folder
+    return get_system_folder("desktop")
 
 def _build_sandbox() -> dict:
     import time

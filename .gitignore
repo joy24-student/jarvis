@@ -1,0 +1,33 @@
+# Sensitive & local user configuration files
+config/*.json
+config/*.db
+config/*.sqlite
+config/*.log
+config/notes/
+config/screenshots/
+config/uploads/
+
+# Keep empty structure if needed
+!config/.gitkeep
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.spec
+
+# Build & Dist
+build/
+dist/
+*.egg-info/
+
+# Logs & temp
+*.log
+scratch/
+downloads/
+tempCodeRunnerFile.py
+**/tempCodeRunnerFile.py
+
+# IDE & Editor files
+.vscode/
+.idea/

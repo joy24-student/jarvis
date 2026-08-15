@@ -1,0 +1,15 @@
+{
+  "name": "davinci_render_timeline",
+  "app": "davinci",
+  "description": "Save project and trigger render queue",
+  "steps": [
+    {
+      "name": "Save Project",
+      "action": "save"
+    },
+    {
+      "name": "Start Render",
+      "action": "export_video"
+    }
+  ]
+}

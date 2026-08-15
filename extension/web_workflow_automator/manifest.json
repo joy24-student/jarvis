@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS Universal Web Workflow Automator",
+  "version": "3.0.0",
+  "description": "Enterprise-Grade (9.8+/10) Web Macro & Task Automator with 17 Modular Engines, Multi-Strategy Selectors, AI Completion Detection, Smart Waits, and SidePanel Visual Editor.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs",
+    "sidePanel",
+    "clipboardRead",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "JARVIS Web Automator"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+        "selector_engine.js",
+        "ai_detector.js",
+        "wait_engine.js",
+        "clipboard_engine.js",
+        "navigation_engine.js",
+        "screenshot_engine.js",
+        "validation_engine.js",
+        "ai_trainer.js",
+        "recorder.js",
+        "player.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

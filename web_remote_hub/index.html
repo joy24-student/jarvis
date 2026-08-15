@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>JARVIS Remote Desktop Control Hub</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <!-- FontAwesome 6 Pro/Free Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body>
+  <!-- Top Glass HUD Header -->
+  <header class="top-hud" id="top-hud">
+    <div class="brand">
+      <div class="logo-orb">
+        <span class="logo-pulse"></span>
+        <i class="fa-solid fa-robot"></i>
+      </div>
+      <div class="brand-info">
+        <span class="brand-title">JARVIS REMOTE <small>v39.0</small></span>
+        <span class="status-badge live-pulse" id="status-badge"><i class="fa-solid fa-circle"></i> LIVE</span>
+      </div>
+    </div>
+
+    <!-- Monitor, Quality & Stream Specs -->
+    <div class="hud-controls">
+      <select id="monitor-select" class="hud-select" title="Select Display Monitor">
+        <option value="1">Display 1 (Primary)</option>
+      </select>
+
+      <select id="quality-select" class="hud-select" title="Stream Quality">
+        <option value="60">Balanced (60%)</option>
+        <option value="85">High (85%)</option>
+        <option value="40">Low Data (40%)</option>
+      </select>
+
+      <div class="hud-metrics">
+        <span class="metric-tag" id="resolution-display">1920x1080</span>
+        <span class="metric-tag highlight" id="fps-display">0 FPS</span>
+        <span class="metric-tag" id="ping-display">-- ms</span>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="hud-actions">
+      <button id="toggle-touch-mode-btn" class="hud-btn" title="Toggle Direct Touch / Virtual Trackpad Mode">
+        <span class="btn-icon"><i class="fa-solid fa-computer-mouse"></i></span> <span class="btn-label">Trackpad Mode</span>
+      </button>
+
+      <button id="toggle-dock-btn" class="hud-btn" title="Toggle Full Viewport (Hide Controls)">
+        <span class="btn-icon"><i class="fa-solid fa-eye"></i></span> <span class="btn-label">Hide UI</span>
+      </button>
+
+      <button id="fullscreen-btn" class="hud-btn-icon" title="Toggle Fullscreen"><i class="fa-solid fa-expand"></i></button>
+      <button id="screenshot-btn" class="hud-btn-icon" title="Take Screenshot"><i class="fa-solid fa-camera"></i></button>
+
+      <button id="emergency-stop-btn" class="btn-stop"><i class="fa-solid fa-circle-stop"></i> STOP</button>
+      <button id="emergency-reset-btn" class="btn-reset" style="display:none;"><i class="fa-solid fa-lock-open"></i> UNLOCK</button>
+    </div>
+  </header>
+
+  <!-- Emergency Stop Alert Banner -->
+  <div id="emergency-banner" class="emergency-banner" style="display:none;">
+    <i class="fa-solid fa-triangle-exclamation"></i> <strong>EMERGENCY STOP ACTIVE</strong> — Inputs and desktop macros halted. Click <button id="banner-unlock-btn" class="btn-inline-unlock"><i class="fa-solid fa-lock-open"></i> UNLOCK HOST</button> to resume control.
+  </div>
+
+  <!-- Global Access Info Banner -->
+  <div id="global-access-bar" class="global-access-bar">
+    <span class="global-icon"><i class="fa-solid fa-globe"></i></span>
+    <span class="global-text" id="global-url-text">Need global access outside Wi-Fi? Double-click <code>launch_global_remote.bat</code> or run: <code>npx cloudflared tunnel --url http://localhost:5050</code></span>
+    <button id="close-global-bar" class="btn-close-bar">&times;</button>
+  </div>
+
+  <!-- Toolbar: Input Modes & Quick Apps -->
+  <div class="control-dock" id="control-dock">
+    <div class="dock-section modes-section">
+      <span class="dock-label">TOUCH MODE:</span>
+      <div class="mode-pills">
+        <button class="mode-pill active" data-mode="click" id="mode-click"><i class="fa-solid fa-arrow-pointer"></i> Left Click</button>
+        <button class="mode-pill" data-mode="rclick" id="mode-rclick"><i class="fa-solid fa-hand-pointer"></i> Right Click</button>
+        <button class="mode-pill" data-mode="dblclick" id="mode-dblclick"><i class="fa-solid fa-computer-mouse"></i> Double Click</button>
+        <button class="mode-pill" data-mode="mclick" id="mode-mclick"><i class="fa-solid fa-bullseye"></i> Middle Click</button>
+        <button class="mode-pill" data-mode="scroll" id="mode-scroll"><i class="fa-solid fa-arrows-up-down"></i> Scroll Mode</button>
+        <button class="mode-pill" data-mode="drag" id="mode-drag"><i class="fa-solid fa-hand"></i> Drag Mode</button>
+        <button class="mode-pill" data-mode="inspect" id="mode-inspect"><i class="fa-solid fa-crop-simple"></i> Visual Inspector</button>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-section apps-section">
+      <span class="dock-label">QUICK LAUNCH:</span>
+      <div class="app-pills">
+        <button class="app-pill" data-app="chrome"><i class="fa-brands fa-chrome"></i> Chrome</button>
+        <button class="app-pill" data-app="explorer"><i class="fa-solid fa-folder-open"></i> Files</button>
+        <button class="app-pill" data-app="vscode"><i class="fa-solid fa-code"></i> VS Code</button>
+        <button class="app-pill" data-app="notepad"><i class="fa-solid fa-file-lines"></i> Notepad</button>
+        <button class="app-pill" data-app="cmd"><i class="fa-solid fa-terminal"></i> Terminal</button>
+        <button class="app-pill" data-app="taskmgr"><i class="fa-solid fa-chart-line"></i> TaskMgr</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Viewport: Desktop Stream Canvas -->
+  <main class="viewport" id="viewport-container">
+    <div class="canvas-wrapper" id="canvas-wrapper">
+      <img id="screen-img" src="" alt="Connecting to JARVIS Desktop Stream..." />
+
+      <!-- Glowing Cyan/Emerald Detection Overlay -->
+      <div id="vision-overlay" class="vision-overlay" style="display:none;"></div>
+      <style>
+        .vision-overlay {
+          position: absolute;
+          border: 2px solid var(--accent-cyan, #00f2fe);
+          background: rgba(0, 242, 254, 0.15);
+          box-shadow: 0 0 15px rgba(0, 242, 254, 0.6), inset 0 0 10px rgba(0, 242, 254, 0.3);
+          border-radius: 4px;
+          pointer-events: none;
+          z-index: 100;
+          transition: all 0.2s ease-out;
+          animation: pulse-vision 1.5s infinite alternate;
+        }
+        @keyframes pulse-vision {
+          0% { box-shadow: 0 0 10px rgba(0, 242, 254, 0.5); }
+          100% { box-shadow: 0 0 25px rgba(0, 242, 254, 0.9), 0 0 5px #00ff88; }
+        }
+      </style>
+
+      <!-- Virtual Pointer for Trackpad Mode -->
+      <div id="virtual-cursor" class="virtual-cursor" style="display:none;"></div>
+    </div>
+
+    <!-- Virtual Trackpad Touchpad Overlay for Mobile -->
+    <div id="trackpad-overlay" class="trackpad-overlay" style="display:none;">
+      <div class="trackpad-header">
+        <span><i class="fa-solid fa-fingerprint"></i> Virtual Touchpad</span>
+        <span class="trackpad-hint">Drag finger to move pointer | Tap to Click | 2-finger scroll</span>
+      </div>
+      <div class="trackpad-touch-zone" id="trackpad-touch-zone">
+        <div class="touch-ripple" id="touch-ripple"></div>
+      </div>
+      <div class="trackpad-buttons">
+        <button id="tp-left-btn" class="tp-btn">Left Click</button>
+        <button id="tp-middle-btn" class="tp-btn">Middle</button>
+        <button id="tp-right-btn" class="tp-btn">Right Click</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- AI Command & Quick Clipboard Drawer -->
+  <div class="ai-floating-bar" id="ai-floating-bar">
+    <div class="ai-input-wrapper">
+      <span class="ai-sparkle"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+      <input type="text" id="ai-command-input" placeholder="Ask JARVIS AI (e.g. 'open chrome', 'type Hello', 'take screenshot', 'close window')..." />
+      <button id="send-ai-cmd-btn" class="btn-ai-send">Send AI</button>
+    </div>
+
+    <div class="quick-actions-bar">
+      <button id="read-clipboard-btn" class="btn-glass" title="Read Remote Clipboard"><i class="fa-solid fa-clipboard"></i> Get Host Clip</button>
+      <button id="write-clipboard-btn" class="btn-glass" title="Send Local Text to Remote Clipboard"><i class="fa-solid fa-paste"></i> Send to Host</button>
+      <button id="guardian-btn" class="btn-glass" title="Parental Guardian Hub"><i class="fa-solid fa-shield-halved"></i> Guardian</button>
+      <button id="kbd-btn" class="btn-glass active-toggle"><i class="fa-solid fa-keyboard"></i> Keyboard</button>
+      <button id="file-btn" class="btn-glass"><i class="fa-solid fa-folder-open"></i> Files</button>
+      <button id="dpad-toggle-btn" class="btn-glass"><i class="fa-solid fa-gamepad"></i> D-Pad</button>
+    </div>
+  </div>
+
+  <!-- Virtual D-Pad / Arrow Cluster Overlay for Mobile -->
+  <div id="dpad-overlay" class="dpad-overlay" style="display:none;">
+    <div class="dpad-container">
+      <button id="dpad-up" class="dpad-btn up"><i class="fa-solid fa-caret-up"></i></button>
+      <div class="dpad-middle">
+        <button id="dpad-left" class="dpad-btn left"><i class="fa-solid fa-caret-left"></i></button>
+        <button id="dpad-center" class="dpad-btn center">OK</button>
+        <button id="dpad-right" class="dpad-btn right"><i class="fa-solid fa-caret-right"></i></button>
+      </div>
+      <button id="dpad-down" class="dpad-btn down"><i class="fa-solid fa-caret-down"></i></button>
+    </div>
+  </div>
+
+  <!-- Virtual Hotkeys & Keyboard Drawer -->
+  <div id="keyboard-drawer" class="keyboard-drawer" style="display:none;">
+    <div class="hotkeys-scroll-row">
+      <button id="shortcut-copy" class="pill-key">Ctrl+C</button>
+      <button id="shortcut-paste" class="pill-key">Ctrl+V</button>
+      <button id="shortcut-alt-tab" class="pill-key">Alt+Tab</button>
+      <button id="shortcut-win" class="pill-key">Win Key</button>
+      <button id="shortcut-enter" class="pill-key highlight">Enter <i class="fa-solid fa-level-down-alt fa-rotate-90"></i></button>
+      <button id="shortcut-backspace" class="pill-key">Backspace <i class="fa-solid fa-delete-left"></i></button>
+      <button id="shortcut-esc" class="pill-key">Esc</button>
+      <button id="shortcut-space" class="pill-key">Space</button>
+      <button id="shortcut-tab" class="pill-key">Tab</button>
+      <button id="shortcut-del" class="pill-key">Del</button>
+    </div>
+
+    <div class="direct-input-row">
+      <input type="text" id="remote-text-input" placeholder="Type text here to send directly to host computer..." autocomplete="off" />
+      <button id="send-text-btn" class="btn-primary-glow"><i class="fa-solid fa-paper-plane"></i> Type Text</button>
+    </div>
+  </div>
+
+  <!-- Remote File Manager Modal Drawer -->
+  <div id="file-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-folder-open"></i> JARVIS Remote File Transfer</h3>
+        <button id="close-file-modal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="upload-dropzone">
+          <input type="file" id="file-upload-input" />
+          <button id="do-upload-btn" class="btn-primary-glow"><i class="fa-solid fa-cloud-arrow-up"></i> Upload File to Remote Host</button>
+        </div>
+        <div class="file-list-wrapper">
+          <h4>Uploaded & Downloaded Files:</h4>
+          <ul id="remote-files-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JARVIS Guardian Parent Control Dashboard Modal -->
+  <div id="guardian-modal" class="modal-overlay" style="display:none;">
+    <div class="modal-card guardian-card">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-shield-halved"></i> JARVIS Parent Guardian Control Center</h3>
+        <button id="close-guardian-modal" class="btn-close">&times;</button>
+      </div>
+      <div class="modal-body guardian-body">
+        
+        <!-- Pin Verification Screen (If Secret PIN Enabled) -->
+        <div id="guardian-login-sec" class="guardian-sec">
+          <p><i class="fa-solid fa-lock"></i> Enter Parent Secret PIN for Authorized Management:</p>
+          <div class="pin-input-group">
+            <input type="password" id="guardian-pin-input" placeholder="Enter PIN (Default: 1234)" maxlength="8" />
+            <button id="guardian-login-btn" class="btn-primary-glow">Unlock Dashboard</button>
+          </div>
+        </div>
+
+        <!-- Dashboard Content (Shown after PIN verified) -->
+        <div id="guardian-dashboard-sec" class="guardian-sec" style="display:none;">
+          <div class="guardian-quick-actions">
+            <button id="btn-lock-child-pc" class="btn-stop"><i class="fa-solid fa-lock"></i> Lock PC Now</button>
+            <button id="btn-toggle-guardian" class="btn-primary-glow"><i class="fa-solid fa-power-off"></i> Protection Active</button>
+          </div>
+
+          <div class="guardian-grid">
+            <!-- Usage & Time Limits Card -->
+            <div class="g-card">
+              <h4><i class="fa-solid fa-clock"></i> Screen Time & Bedtime Limits</h4>
+              <div class="g-input-row">
+                <label>Daily Limit (mins):</label>
+                <input type="number" id="g-daily-limit" value="180" min="15" max="1440" />
+              </div>
+              <div class="g-input-row">
+                <label>Bedtime Start:</label>
+                <input type="time" id="g-bedtime-start" value="21:30" />
+              </div>
+              <div class="g-input-row">
+                <label>Bedtime End:</label>
+                <input type="time" id="g-bedtime-end" value="07:00" />
+              </div>
+              <p class="g-stat-tag" id="g-usage-stat">Today's Usage: Loading...</p>
+            </div>
+
+            <!-- Web & Content Filter Card -->
+            <div class="g-card">
+              <h4><i class="fa-solid fa-globe"></i> Web & Keyword Filter</h4>
+              <div class="g-input-row">
+                <label>Blocked Domains (comma separated):</label>
+                <textarea id="g-blocked-domains" rows="3" placeholder="pornhub.com, bet365.com, etc."></textarea>
+              </div>
+              <div class="g-input-row">
+                <label>Blocked Keywords (auto tab close):</label>
+                <textarea id="g-blocked-keywords" rows="3" placeholder="porn, xxx, casino, drugs"></textarea>
+              </div>
+            </div>
+
+            <!-- Application Control Card -->
+            <div class="g-card">
+              <h4><i class="fa-solid fa-ban"></i> App Blocklist</h4>
+              <div class="g-input-row">
+                <label>Blocked Apps (comma separated executables):</label>
+                <textarea id="g-blocked-apps" rows="3" placeholder="steam.exe, roblox.exe, cheatengine.exe"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <button id="save-guardian-policy-btn" class="btn-primary-glow full-width"><i class="fa-solid fa-floppy-disk"></i> Save & Apply Guardian Rules System-Wide</button>
+
+          <div class="g-logs-section">
+            <h4><i class="fa-solid fa-list-check"></i> Recent Security & Blocked Violation Logs:</h4>
+            <ul id="guardian-logs-list" class="guardian-logs-list"></ul>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

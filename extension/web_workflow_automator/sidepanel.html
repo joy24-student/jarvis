@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>JARVIS Macro Workflow Editor v4</title>
+  <style>
+    body {
+      width: 100%;
+      height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #00060a;
+      color: #8ffcff;
+      margin: 0;
+      padding: 12px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    h2 {
+      font-size: 13px;
+      margin: 0;
+      color: #00d4ff;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel {
+      background: #010d14;
+      border: 1px solid #0d3347;
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .flex-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      background: #000d14;
+      border: 1px solid #0d3347;
+      color: #d8f8ff;
+      padding: 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 11px;
+      box-sizing: border-box;
+    }
+    input:focus, textarea:focus {
+      border-color: #00d4ff;
+      outline: none;
+    }
+    .btn {
+      padding: 6px 10px;
+      border: 1px solid #00d4ff;
+      background: transparent;
+      color: #00d4ff;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .btn:hover { background: #001f2e; }
+    .btn-pri { background: #00d4ff; color: #000; border: none; }
+    .btn-pri:hover { background: #8ffcff; }
+    .btn-syn { background: #ff6b00; color: #fff; border: none; }
+    .btn-syn:hover { background: #ff8800; }
+    .btn-train { background: #00ff88; color: #000; border: none; }
+    .btn-train:hover { background: #88ffbb; }
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+    .step-card {
+      background: #011520;
+      border: 1px solid #0f4060;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .step-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .step-type {
+      font-weight: bold;
+      color: #00ff88;
+      text-transform: uppercase;
+    }
+    .reason-input {
+      background: #00060a;
+      border: 1px dashed #1a5c7a;
+      color: #ffcc00;
+      font-size: 10px;
+      padding: 4px;
+      border-radius: 3px;
+    }
+    .log-box {
+      background: #000d14;
+      border: 1px solid #0d3347;
+      border-radius: 4px;
+      padding: 6px;
+      font-family: monospace;
+      font-size: 10px;
+      color: #00ff88;
+      height: 100px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .badge {
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: #0d3347;
+      color: #5ab8cc;
+    }
+  </style>
+</head>
+<body>
+  <h2>
+    <span>📐 Workflow Director v4</span>
+    <span id="version-tag" class="badge">AI Self-Training KB</span>
+  </h2>
+
+  <!-- Instant Natural Language Goal Synthesizer -->
+  <div class="panel">
+    <label style="font-size: 11px; color: #ff6b00; font-weight: bold;">⚡ Instant Goal-to-Workflow Synthesizer</label>
+    <div class="flex-row" style="margin-top: 4px;">
+      <input type="text" id="goal-input" placeholder="e.g. Research topic X on ChatGPT and format summary doc">
+      <button id="synthesize-btn" class="btn btn-syn">SYNTHESIZE</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label style="font-size: 11px; color: #5ab8cc;">Workflow Name & Variables</label>
+    <input type="text" id="macro-name" value="Generate AI Document Workflow">
+    <textarea id="macro-vars" rows="2" style="margin-top: 4px;" placeholder="topic=Artificial Intelligence&#10;doc_title=AI Report"></textarea>
+  </div>
+
+  <div class="panel" style="flex: 1; display: flex; flex-direction: column;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 11px; font-weight: bold; color: #00d4ff;">Recorded Steps & Reason Annotator</span>
+      <div class="flex-row">
+        <button id="train-ai-btn" class="btn btn-train" style="padding: 2px 8px; font-size: 10px;">🧠 TRAIN AI KB</button>
+        <button id="clear-steps-btn" class="btn" style="padding: 2px 6px; font-size: 10px;">Clear</button>
+      </div>
+    </div>
+
+    <div id="step-container" class="step-list">
+      <div style="text-align: center; color: #3a8a9a; font-size: 11px; padding: 20px;">
+        No steps recorded yet. Click 🔴 Record in popup or ⚡ Synthesize above.
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="flex-row" style="margin-bottom: 6px;">
+      <button id="run-macro-btn" class="btn btn-pri" style="flex: 1;">▶ RUN WORKFLOW</button>
+      <button id="export-json-btn" class="btn">EXPORT JSON</button>
+    </div>
+    
+    <div id="audit-log" class="log-box">JARVIS Workflow Director v4 Ready. Self-Training Knowledge Base Active.</div>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

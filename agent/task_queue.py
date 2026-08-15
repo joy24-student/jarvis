@@ -62,13 +62,13 @@ class TaskQueue:
             name="AgentTaskQueue"
         )
         self._worker_thread.start()
-        print("[TaskQueue] ✅ Started")
+        print("[TaskQueue] Started")
 
     def stop(self) -> None:
         self._running = False
         with self._condition:
             self._condition.notify_all()
-        print("[TaskQueue] 🔴 Stopped")
+        print("[TaskQueue] Stopped")
 
     def submit(
         self,
@@ -77,6 +77,14 @@ class TaskQueue:
         speak:       Callable | None = None,
         on_complete: Callable | None = None,
     ) -> str:
+
+        normalized_goal = " ".join(goal.lower().split())
+        with self._lock:
+            for existing in self._tasks.values():
+                same_goal = " ".join(existing.goal.lower().split()) == normalized_goal
+                if same_goal and existing.status in (TaskStatus.PENDING, TaskStatus.RUNNING):
+                    print(f"[TaskQueue] Duplicate task reused: [{existing.task_id}] {goal[:60]}")
+                    return existing.task_id
 
         task_id = str(uuid.uuid4())[:8]
         task    = Task(
@@ -94,7 +102,7 @@ class TaskQueue:
             self._tasks[task_id] = task
             self._condition.notify()
 
-        print(f"[TaskQueue] 📥 Task queued: [{task_id}] {goal[:60]}")
+        print(f"[TaskQueue] Task queued: [{task_id}] {goal[:60]}")
         return task_id
 
     def cancel(self, task_id: str) -> bool:
@@ -108,7 +116,7 @@ class TaskQueue:
 
             task.cancel_flag.set()
             task.status = TaskStatus.CANCELLED
-            print(f"[TaskQueue] 🚫 Task cancelled: [{task_id}]")
+            print(f"[TaskQueue] Task cancelled: [{task_id}]")
             return True
 
     def get_status(self, task_id: str) -> dict | None:
@@ -172,7 +180,7 @@ class TaskQueue:
         return None
 
     def _run_task(self, task: Task) -> None:
-        print(f"[TaskQueue] ▶️ Running: [{task.task_id}] {task.goal[:60]}")
+        print(f"[TaskQueue] Running: [{task.task_id}] {task.goal[:60]}")
         try:
             executor = self._get_executor()
             result   = executor.execute(
@@ -181,9 +189,14 @@ class TaskQueue:
                 cancel_flag = task.cancel_flag,
             )
 
+            failure_markers = ("task failed", "task aborted", "workflow stopped", "i couldn't")
+            result_failed = any(x in str(result or "").lower() for x in failure_markers)
             with self._lock:
                 if task.cancel_flag.is_set():
                     task.status = TaskStatus.CANCELLED
+                elif result_failed:
+                    task.status = TaskStatus.FAILED
+                    task.error = str(result)
                 else:
                     task.status = TaskStatus.COMPLETED
                     task.result = result
@@ -193,16 +206,34 @@ class TaskQueue:
                 try:
                     task.on_complete(task.task_id, result)
                 except Exception as e:
-                    print(f"[TaskQueue] ⚠️ on_complete callback error: {e}")
+                    print(f"[TaskQueue] on_complete callback error: {e}")
 
-            print(f"[TaskQueue] ✅ Completed: [{task.task_id}]")
+            if task.speak and not task.cancel_flag.is_set():
+                try:
+                    res_text = str(result)[:100] if result else "Success"
+                    if result_failed:
+                        task.speak(f"Sir, background task failed: {res_text}")
+                    else:
+                        task.speak(f"Sir, background task completed: {res_text}")
+                except Exception as e:
+                    print(f"[TaskQueue] Voice completion update error: {e}")
+
+            if result_failed:
+                print(f"[TaskQueue] Failed: [{task.task_id}] {result}")
+            else:
+                print(f"[TaskQueue] Completed: [{task.task_id}]")
 
         except Exception as e:
             with self._lock:
                 task.status = TaskStatus.FAILED
                 task.error  = str(e)
                 self._active_count -= 1
-            print(f"[TaskQueue] ❌ Failed: [{task.task_id}] {e}")
+            print(f"[TaskQueue] Failed: [{task.task_id}] {e}")
+            if task.speak:
+                try:
+                    task.speak(f"Sir, background task failed: {str(e)[:80]}")
+                except Exception:
+                    pass
 
         with self._condition:
             self._condition.notify()
